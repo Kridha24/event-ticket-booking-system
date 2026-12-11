@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 import "./App.css";
 
@@ -10,6 +10,8 @@ function parseJwt(token) {
   }
 }
 
+const CATEGORIES = ["All", "Concert", "Tech", "Comedy", "Sports"];
+
 export default function App() {
   const [token, setToken] = useState(() => localStorage.getItem("token") || "");
   const [user, setUser] = useState(() =>
@@ -18,7 +20,14 @@ export default function App() {
   const [events, setEvents] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [ticketCounts, setTicketCounts] = useState({});
+
+  const [activeTab, setActiveTab] = useState("discover"); // discover | tickets | admin
+  const [selectedCategory, setSelectedCategory] = useState("All");
+  const [searchQuery, setSearchQuery] = useState("");
+  const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState("login");
+  const [loading, setLoading] = useState(false);
+
   const [authForm, setAuthForm] = useState({ name: "", email: "", password: "" });
   const [eventForm, setEventForm] = useState({
     event_code: "",
@@ -66,15 +75,37 @@ export default function App() {
     } else {
       setUser(null);
       setBookings([]);
+      if (activeTab !== "discover") setActiveTab("discover");
     }
   }, [token]);
 
+  const filteredEvents = useMemo(() => {
+    return events.filter((ev) => {
+      const matchesCat =
+        selectedCategory === "All" ||
+        ev.category.toLowerCase() === selectedCategory.toLowerCase();
+      const q = searchQuery.trim().toLowerCase();
+      const matchesQuery =
+        !q ||
+        ev.name.toLowerCase().includes(q) ||
+        ev.venue.toLowerCase().includes(q) ||
+        ev.event_code.toLowerCase().includes(q);
+      return matchesCat && matchesQuery;
+    });
+  }, [events, selectedCategory, searchQuery]);
+
+  const activeBookingsCount = useMemo(
+    () => bookings.filter((b) => b.status === "confirmed").length,
+    [bookings]
+  );
+
   const handleAuthSubmit = async (e) => {
     e.preventDefault();
+    setLoading(true);
     try {
       if (authMode === "register") {
         await api.register(authForm);
-        showNotice("success", "Account created. Please log in.");
+        showNotice("success", "Account created. Please sign in.");
         setAuthMode("login");
         setAuthForm({ ...authForm, password: "" });
       } else {
@@ -85,21 +116,25 @@ export default function App() {
         localStorage.setItem("token", res.access_token);
         setToken(res.access_token);
         setAuthForm({ name: "", email: "", password: "" });
-        showNotice("success", "Logged in successfully.");
+        setShowAuthModal(false);
+        showNotice("success", "Welcome back!");
       }
     } catch (err) {
       showNotice("error", err.message);
+    } finally {
+      setLoading(false);
     }
   };
 
   const handleLogout = () => {
     localStorage.removeItem("token");
     setToken("");
-    showNotice("success", "Logged out.");
+    showNotice("success", "Signed out.");
   };
 
   const handleCreateEvent = async (e) => {
     e.preventDefault();
+    setLoading(true);
     try {
       await api.createEvent({
         ...eventForm,
@@ -116,10 +151,13 @@ export default function App() {
         ticket_price: "",
         seats_available: "",
       });
-      loadEvents();
-      showNotice("success", "Event published.");
+      await loadEvents();
+      setActiveTab("discover");
+      showNotice("success", "Event published live.");
     } catch (err) {
       showNotice("error", err.message);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -127,19 +165,23 @@ export default function App() {
     try {
       await api.deleteEvent(id);
       loadEvents();
-      showNotice("success", "Event removed.");
+      showNotice("success", "Event deleted.");
     } catch (err) {
       showNotice("error", err.message);
     }
   };
 
   const handleBook = async (eventId) => {
+    if (!user) {
+      setAuthMode("login");
+      setShowAuthModal(true);
+      return;
+    }
     const qty = Number(ticketCounts[eventId] || 1);
     try {
       await api.bookTickets({ event_id: eventId, tickets: qty });
-      loadEvents();
-      loadBookings();
-      showNotice("success", `Booked ${qty} ticket(s).`);
+      await Promise.all([loadEvents(), loadBookings()]);
+      showNotice("success", `Confirmed ${qty} ticket(s)! View in My Tickets.`);
     } catch (err) {
       showNotice("error", err.message);
     }
@@ -148,8 +190,7 @@ export default function App() {
   const handleCancelBooking = async (bookingId) => {
     try {
       await api.cancelBooking(bookingId);
-      loadEvents();
-      loadBookings();
+      await Promise.all([loadEvents(), loadBookings()]);
       showNotice("success", "Booking cancelled and seats restored.");
     } catch (err) {
       showNotice("error", err.message);
@@ -157,226 +198,516 @@ export default function App() {
   };
 
   return (
-    <div className="container">
-      <header className="topbar">
-        <div>
-          <h1>StagePass</h1>
-          <p className="subtitle">Event Ticket Booking System</p>
-        </div>
-        {user ? (
-          <div className="user-pill">
-            <span>
-              {user.sub} <strong>({user.role})</strong>
-            </span>
-            <button className="btn-secondary" onClick={handleLogout}>
-              Logout
-            </button>
+    <div className="app-shell">
+      {/* Sticky Top Navbar */}
+      <nav className="navbar">
+        <div className="nav-inner">
+          <div className="brand" onClick={() => setActiveTab("discover")}>
+            <span className="brand-dot" />
+            <span className="brand-name">StagePass</span>
           </div>
-        ) : (
-          <span className="hint">Demo Admin: admin@example.com / Admin123!</span>
-        )}
-      </header>
 
-      {notice.text && <div className={`notice ${notice.type}`}>{notice.text}</div>}
-
-      {!user && (
-        <section className="card auth-card">
-          <div className="tabs">
+          <div className="nav-tabs">
             <button
-              className={authMode === "login" ? "tab active" : "tab"}
-              onClick={() => setAuthMode("login")}
+              className={`nav-link ${activeTab === "discover" ? "active" : ""}`}
+              onClick={() => setActiveTab("discover")}
             >
-              Login
+              Discover
             </button>
-            <button
-              className={authMode === "register" ? "tab active" : "tab"}
-              onClick={() => setAuthMode("register")}
-            >
-              Register
-            </button>
-          </div>
-          <form onSubmit={handleAuthSubmit} className="form-grid">
-            {authMode === "register" && (
-              <input
-                type="text"
-                placeholder="Full Name"
-                required
-                value={authForm.name}
-                onChange={(e) => setAuthForm({ ...authForm, name: e.target.value })}
-              />
-            )}
-            <input
-              type="email"
-              placeholder="Email Address"
-              required
-              value={authForm.email}
-              onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })}
-            />
-            <input
-              type="password"
-              placeholder="Password"
-              required
-              value={authForm.password}
-              onChange={(e) => setAuthForm({ ...authForm, password: e.target.value })}
-            />
-            <button type="submit" className="btn-primary">
-              {authMode === "login" ? "Sign In" : "Create Account"}
-            </button>
-          </form>
-        </section>
-      )}
-
-      {user?.role === "admin" && (
-        <section className="card">
-          <h2>Create New Event (Admin)</h2>
-          <form onSubmit={handleCreateEvent} className="admin-grid">
-            <input
-              placeholder="Code (e.g. EVT-104)"
-              required
-              value={eventForm.event_code}
-              onChange={(e) => setEventForm({ ...eventForm, event_code: e.target.value })}
-            />
-            <input
-              placeholder="Event Title"
-              required
-              value={eventForm.name}
-              onChange={(e) => setEventForm({ ...eventForm, name: e.target.value })}
-            />
-            <input
-              placeholder="Venue"
-              required
-              value={eventForm.venue}
-              onChange={(e) => setEventForm({ ...eventForm, venue: e.target.value })}
-            />
-            <select
-              value={eventForm.category}
-              onChange={(e) => setEventForm({ ...eventForm, category: e.target.value })}
-            >
-              <option value="Concert">Concert</option>
-              <option value="Tech">Tech</option>
-              <option value="Comedy">Comedy</option>
-              <option value="Sports">Sports</option>
-            </select>
-            <input
-              type="datetime-local"
-              required
-              value={eventForm.date_time}
-              onChange={(e) => setEventForm({ ...eventForm, date_time: e.target.value })}
-            />
-            <input
-              type="number"
-              min="0"
-              step="0.01"
-              placeholder="Ticket Price (₹)"
-              required
-              value={eventForm.ticket_price}
-              onChange={(e) => setEventForm({ ...eventForm, ticket_price: e.target.value })}
-            />
-            <input
-              type="number"
-              min="1"
-              placeholder="Total Seats"
-              required
-              value={eventForm.seats_available}
-              onChange={(e) =>
-                setEventForm({ ...eventForm, seats_available: e.target.value })
-              }
-            />
-            <button type="submit" className="btn-primary">
-              Publish Event
-            </button>
-          </form>
-        </section>
-      )}
-
-      <section>
-        <h2>Upcoming Events</h2>
-        {events.length === 0 ? (
-          <p className="muted">No events available.</p>
-        ) : (
-          <div className="events-grid">
-            {events.map((ev) => (
-              <article key={ev.id} className="card event-card">
-                <div className="event-meta">
-                  <span className="badge">{ev.category}</span>
-                  <span className="code">{ev.event_code}</span>
-                </div>
-                <h3>{ev.name}</h3>
-                <p className="muted">{ev.venue}</p>
-                <p className="muted">{new Date(ev.date_time).toLocaleString()}</p>
-                <div className="price-row">
-                  <strong>₹{ev.ticket_price}</strong>
-                  <span>{ev.seats_available} seats left</span>
-                </div>
-
-                {user && (
-                  <div className="action-row">
-                    <input
-                      type="number"
-                      min="1"
-                      max={ev.seats_available}
-                      value={ticketCounts[ev.id] || 1}
-                      onChange={(e) =>
-                        setTicketCounts({ ...ticketCounts, [ev.id]: e.target.value })
-                      }
-                      disabled={ev.seats_available === 0}
-                    />
-                    <button
-                      className="btn-primary"
-                      disabled={ev.seats_available === 0}
-                      onClick={() => handleBook(ev.id)}
-                    >
-                      {ev.seats_available === 0 ? "Sold Out" : "Book"}
-                    </button>
-                    {user.role === "admin" && (
-                      <button
-                        className="btn-danger"
-                        onClick={() => handleDeleteEvent(ev.id)}
-                      >
-                        Delete
-                      </button>
-                    )}
-                  </div>
+            {user && (
+              <button
+                className={`nav-link ${activeTab === "tickets" ? "active" : ""}`}
+                onClick={() => setActiveTab("tickets")}
+              >
+                My Tickets
+                {activeBookingsCount > 0 && (
+                  <span className="pill-count">{activeBookingsCount}</span>
                 )}
-              </article>
-            ))}
+              </button>
+            )}
+            {user?.role === "admin" && (
+              <button
+                className={`nav-link ${activeTab === "admin" ? "active" : ""}`}
+                onClick={() => setActiveTab("admin")}
+              >
+                + Host Event
+              </button>
+            )}
           </div>
-        )}
-      </section>
 
-      {user && (
-        <section className="bookings-section">
-          <h2>My Bookings</h2>
-          {bookings.length === 0 ? (
-            <p className="muted">You have not booked any tickets yet.</p>
-          ) : (
-            <div className="bookings-list">
-              {bookings.map((b) => {
-                const ev = events.find((item) => item.id === b.event_id);
-                return (
-                  <div key={b.id} className="card booking-row">
-                    <div>
-                      <strong>{ev ? ev.name : `Event #${b.event_id}`}</strong>
-                      <p className="muted">
-                        {b.tickets} ticket(s) · Total: ₹{b.total_price} · Status:{" "}
-                        <span className={`status ${b.status}`}>{b.status}</span>
-                      </p>
-                    </div>
-                    {b.status === "confirmed" && (
-                      <button
-                        className="btn-danger"
-                        onClick={() => handleCancelBooking(b.id)}
-                      >
-                        Cancel
-                      </button>
-                    )}
+          <div className="nav-actions">
+            {user ? (
+              <div className="user-menu">
+                <div className="user-badge">
+                  <span className="avatar">{user.sub[0].toUpperCase()}</span>
+                  <div className="user-meta">
+                    <span className="user-email">{user.sub}</span>
+                    <span className="user-role">{user.role}</span>
                   </div>
-                );
-              })}
-            </div>
-          )}
-        </section>
+                </div>
+                <button className="btn-ghost" onClick={handleLogout}>
+                  Sign out
+                </button>
+              </div>
+            ) : (
+              <div className="guest-actions">
+                <button
+                  className="btn-ghost"
+                  onClick={() => {
+                    setAuthMode("login");
+                    setShowAuthModal(true);
+                  }}
+                >
+                  Sign in
+                </button>
+                <button
+                  className="btn-primary"
+                  onClick={() => {
+                    setAuthMode("register");
+                    setShowAuthModal(true);
+                  }}
+                >
+                  Get Started
+                </button>
+              </div>
+            )}
+          </div>
+        </div>
+      </nav>
+
+      {/* Toast Notification */}
+      {notice.text && (
+        <div className={`toast ${notice.type}`}>
+          <span>{notice.text}</span>
+        </div>
       )}
+
+      {/* Auth Modal */}
+      {showAuthModal && !user && (
+        <div className="modal-backdrop" onClick={() => setShowAuthModal(false)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2>{authMode === "login" ? "Welcome back" : "Create your account"}</h2>
+              <button className="close-btn" onClick={() => setShowAuthModal(false)}>
+                ×
+              </button>
+            </div>
+            <p className="modal-sub">
+              {authMode === "login"
+                ? "Sign in to book seats or manage hosted events."
+                : "Join StagePass to reserve tickets in seconds."}
+            </p>
+
+            <form onSubmit={handleAuthSubmit} className="stack-form">
+              {authMode === "register" && (
+                <label className="field">
+                  <span>Full Name</span>
+                  <input
+                    type="text"
+                    placeholder="Mihir Gupta"
+                    required
+                    value={authForm.name}
+                    onChange={(e) => setAuthForm({ ...authForm, name: e.target.value })}
+                  />
+                </label>
+              )}
+              <label className="field">
+                <span>Email</span>
+                <input
+                  type="email"
+                  placeholder="you@example.com"
+                  required
+                  value={authForm.email}
+                  onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })}
+                />
+              </label>
+              <label className="field">
+                <span>Password</span>
+                <input
+                  type="password"
+                  placeholder="••••••••"
+                  required
+                  value={authForm.password}
+                  onChange={(e) =>
+                    setAuthForm({ ...authForm, password: e.target.value })
+                  }
+                />
+              </label>
+              <button type="submit" className="btn-primary full" disabled={loading}>
+                {loading
+                  ? "Please wait..."
+                  : authMode === "login"
+                  ? "Sign In"
+                  : "Create Account"}
+              </button>
+            </form>
+
+            <div className="modal-footer">
+              {authMode === "login" ? (
+                <>
+                  <span>New here?</span>
+                  <button
+                    className="link-btn"
+                    onClick={() => setAuthMode("register")}
+                  >
+                    Create an account
+                  </button>
+                </>
+              ) : (
+                <>
+                  <span>Already have an account?</span>
+                  <button className="link-btn" onClick={() => setAuthMode("login")}>
+                    Sign in
+                  </button>
+                </>
+              )}
+            </div>
+            <div className="demo-hint">
+              Demo Admin: <code>admin@example.com</code> / <code>Admin123!</code>
+            </div>
+          </div>
+        </div>
+      )}
+
+      <main className="main-content">
+        {/* DISCOVER TAB */}
+        {activeTab === "discover" && (
+          <>
+            <section className="hero-strip">
+              <div>
+                <h1>Live experiences, instant seats.</h1>
+                <p>
+                  Browse concerts, tech summits, and live shows with real-time seat
+                  inventory.
+                </p>
+              </div>
+              <div className="search-box">
+                <input
+                  type="search"
+                  placeholder="Search by event, city, or code..."
+                  value={searchQuery}
+                  onChange={(e) => setSearchQuery(e.target.value)}
+                />
+              </div>
+            </section>
+
+            <div className="filter-bar">
+              {CATEGORIES.map((cat) => (
+                <button
+                  key={cat}
+                  className={`chip ${selectedCategory === cat ? "active" : ""}`}
+                  onClick={() => setSelectedCategory(cat)}
+                >
+                  {cat}
+                </button>
+              ))}
+            </div>
+
+            {filteredEvents.length === 0 ? (
+              <div className="empty-state">
+                <h3>No matching events found</h3>
+                <p>Try clearing your search or switching category filters.</p>
+              </div>
+            ) : (
+              <div className="events-grid">
+                {filteredEvents.map((ev) => {
+                  const dateObj = new Date(ev.date_time);
+                  const isLow = ev.seats_available > 0 && ev.seats_available <= 15;
+                  const isSoldOut = ev.seats_available === 0;
+                  const qty = Number(ticketCounts[ev.id] || 1);
+
+                  return (
+                    <article key={ev.id} className="event-card">
+                      <div className={`card-banner cat-${ev.category.toLowerCase()}`}>
+                        <span className="cat-pill">{ev.category}</span>
+                        <span className="code-pill">{ev.event_code}</span>
+                      </div>
+
+                      <div className="card-body">
+                        <div className="date-line">
+                          {dateObj.toLocaleDateString("en-IN", {
+                            weekday: "short",
+                            day: "numeric",
+                            month: "short",
+                            year: "numeric",
+                          })}{" "}
+                          ·{" "}
+                          {dateObj.toLocaleTimeString("en-IN", {
+                            hour: "2-digit",
+                            minute: "2-digit",
+                          })}
+                        </div>
+                        <h3 className="event-title">{ev.name}</h3>
+                        <p className="event-venue">{ev.venue}</p>
+
+                        <div className="card-divider" />
+
+                        <div className="price-strip">
+                          <div>
+                            <span className="price-label">Price per ticket</span>
+                            <div className="price-value">
+                              ₹{ev.ticket_price.toLocaleString("en-IN")}
+                            </div>
+                          </div>
+                          <div className="seats-status">
+                            <span
+                              className={`seat-badge ${
+                                isSoldOut ? "sold" : isLow ? "low" : "ok"
+                              }`}
+                            >
+                              {isSoldOut
+                                ? "Sold Out"
+                                : `${ev.seats_available} seats left`}
+                            </span>
+                          </div>
+                        </div>
+
+                        <div className="booking-controls">
+                          <div className="qty-stepper">
+                            <button
+                              type="button"
+                              disabled={isSoldOut || qty <= 1}
+                              onClick={() =>
+                                setTicketCounts({
+                                  ...ticketCounts,
+                                  [ev.id]: Math.max(1, qty - 1),
+                                })
+                              }
+                            >
+                              −
+                            </button>
+                            <span>{qty}</span>
+                            <button
+                              type="button"
+                              disabled={isSoldOut || qty >= ev.seats_available}
+                              onClick={() =>
+                                setTicketCounts({
+                                  ...ticketCounts,
+                                  [ev.id]: Math.min(ev.seats_available, qty + 1),
+                                })
+                              }
+                            >
+                              +
+                            </button>
+                          </div>
+
+                          <button
+                            className="btn-primary book-btn"
+                            disabled={isSoldOut}
+                            onClick={() => handleBook(ev.id)}
+                          >
+                            {isSoldOut
+                              ? "Unavailable"
+                              : user
+                              ? `Book · ₹${(ev.ticket_price * qty).toLocaleString("en-IN")}`
+                              : "Sign in to Book"}
+                          </button>
+
+                          {user?.role === "admin" && (
+                            <button
+                              className="btn-icon-danger"
+                              title="Delete Event"
+                              onClick={() => handleDeleteEvent(ev.id)}
+                            >
+                              Delete
+                            </button>
+                          )}
+                        </div>
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            )}
+          </>
+        )}
+
+        {/* MY TICKETS TAB */}
+        {activeTab === "tickets" && user && (
+          <section className="section-block">
+            <div className="section-head">
+              <h2>My Tickets</h2>
+              <p>Manage your confirmed reservations or release unused seats.</p>
+            </div>
+
+            {bookings.length === 0 ? (
+              <div className="empty-state">
+                <h3>No tickets booked yet</h3>
+                <p>Explore upcoming events and reserve your spot.</p>
+                <button
+                  className="btn-primary"
+                  onClick={() => setActiveTab("discover")}
+                >
+                  Browse Events
+                </button>
+              </div>
+            ) : (
+              <div className="tickets-grid">
+                {bookings.map((b) => {
+                  const ev = events.find((item) => item.id === b.event_id);
+                  return (
+                    <div key={b.id} className="ticket-stub">
+                      <div className="ticket-main">
+                        <div className="ticket-top">
+                          <span className="ticket-id">BOOKING #{b.id}</span>
+                          <span className={`status-pill ${b.status}`}>
+                            {b.status}
+                          </span>
+                        </div>
+                        <h3>{ev ? ev.name : `Event #${b.event_id}`}</h3>
+                        {ev && <p className="muted">{ev.venue}</p>}
+                        <div className="ticket-specs">
+                          <div>
+                            <span>Quantity</span>
+                            <strong>{b.tickets} Ticket(s)</strong>
+                          </div>
+                          <div>
+                            <span>Total Paid</span>
+                            <strong>₹{b.total_price.toLocaleString("en-IN")}</strong>
+                          </div>
+                          <div>
+                            <span>Booked On</span>
+                            <strong>
+                              {new Date(b.booked_at).toLocaleDateString("en-IN")}
+                            </strong>
+                          </div>
+                        </div>
+                      </div>
+
+                      {b.status === "confirmed" && (
+                        <div className="ticket-side">
+                          <button
+                            className="btn-danger-outline"
+                            onClick={() => handleCancelBooking(b.id)}
+                          >
+                            Cancel Ticket
+                          </button>
+                        </div>
+                      )}
+                    </div>
+                  );
+                })}
+              </div>
+            )}
+          </section>
+        )}
+
+        {/* ADMIN CREATE EVENT TAB */}
+        {activeTab === "admin" && user?.role === "admin" && (
+          <section className="section-block narrow">
+            <div className="section-head">
+              <h2>Host a New Event</h2>
+              <p>Published events immediately appear in the live marketplace.</p>
+            </div>
+
+            <form onSubmit={handleCreateEvent} className="panel-card stack-form">
+              <div className="two-col">
+                <label className="field">
+                  <span>Event Code</span>
+                  <input
+                    placeholder="EVT-104"
+                    required
+                    value={eventForm.event_code}
+                    onChange={(e) =>
+                      setEventForm({ ...eventForm, event_code: e.target.value })
+                    }
+                  />
+                </label>
+                <label className="field">
+                  <span>Category</span>
+                  <select
+                    value={eventForm.category}
+                    onChange={(e) =>
+                      setEventForm({ ...eventForm, category: e.target.value })
+                    }
+                  >
+                    <option value="Concert">Concert</option>
+                    <option value="Tech">Tech</option>
+                    <option value="Comedy">Comedy</option>
+                    <option value="Sports">Sports</option>
+                  </select>
+                </label>
+              </div>
+
+              <label className="field">
+                <span>Event Title</span>
+                <input
+                  placeholder="Sunburn Arena Ft. Martin Garrix"
+                  required
+                  value={eventForm.name}
+                  onChange={(e) => setEventForm({ ...eventForm, name: e.target.value })}
+                />
+              </label>
+
+              <label className="field">
+                <span>Venue & City</span>
+                <input
+                  placeholder="Mahalaxmi Racecourse, Mumbai"
+                  required
+                  value={eventForm.venue}
+                  onChange={(e) =>
+                    setEventForm({ ...eventForm, venue: e.target.value })
+                  }
+                />
+              </label>
+
+              <div className="three-col">
+                <label className="field">
+                  <span>Date & Time</span>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={eventForm.date_time}
+                    onChange={(e) =>
+                      setEventForm({ ...eventForm, date_time: e.target.value })
+                    }
+                  />
+                </label>
+                <label className="field">
+                  <span>Ticket Price (₹)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    placeholder="1499"
+                    required
+                    value={eventForm.ticket_price}
+                    onChange={(e) =>
+                      setEventForm({ ...eventForm, ticket_price: e.target.value })
+                    }
+                  />
+                </label>
+                <label className="field">
+                  <span>Total Capacity</span>
+                  <input
+                    type="number"
+                    min="1"
+                    placeholder="150"
+                    required
+                    value={eventForm.seats_available}
+                    onChange={(e) =>
+                      setEventForm({ ...eventForm, seats_available: e.target.value })
+                    }
+                  />
+                </label>
+              </div>
+
+              <div className="form-actions">
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => setActiveTab("discover")}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn-primary" disabled={loading}>
+                  {loading ? "Publishing..." : "Publish Event"}
+                </button>
+              </div>
+            </form>
+          </section>
+        )}
+      </main>
     </div>
   );
 }
