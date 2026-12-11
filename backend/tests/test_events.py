@@ -28,18 +28,19 @@ def test_admin_can_create_event(client):
         "/api/events",
         headers=headers,
         json={
-            "title": "Coldplay Live Mumbai",
-            "description": "Music of the Spheres World Tour",
+            "event_code": "EVT-001",
+            "name": "Coldplay Live Mumbai",
             "venue": "DY Patil Stadium",
-            "event_date": "2026-12-25T19:00:00",
-            "total_seats": 100,
-            "price": 2500.0,
+            "category": "Concert",
+            "date_time": "2026-12-25T19:00:00Z",
+            "ticket_price": 2500.0,
+            "seats_available": 100,
         },
     )
     assert res.status_code == 201
     data = res.json()
-    assert data["title"] == "Coldplay Live Mumbai"
-    assert data["available_seats"] == 100
+    assert data["name"] == "Coldplay Live Mumbai"
+    assert data["seats_available"] == 100
 
 
 def test_regular_user_cannot_create_event(client):
@@ -48,12 +49,13 @@ def test_regular_user_cannot_create_event(client):
         "/api/events",
         headers=headers,
         json={
-            "title": "Unauthorized Event",
-            "description": "Should fail",
+            "event_code": "EVT-002",
+            "name": "Unauthorized Event",
             "venue": "Local Hall",
-            "event_date": "2026-12-26T18:00:00",
-            "total_seats": 50,
-            "price": 500.0,
+            "category": "Meetup",
+            "date_time": "2026-12-26T18:00:00Z",
+            "ticket_price": 500.0,
+            "seats_available": 50,
         },
     )
     assert res.status_code == 403
@@ -65,12 +67,13 @@ def test_list_events_public(client):
         "/api/events",
         headers=headers,
         json={
-            "title": "Tech Conference 2026",
-            "description": "AI & Systems",
+            "event_code": "EVT-003",
+            "name": "Tech Conference 2026",
             "venue": "Bengaluru",
-            "event_date": "2026-12-28T10:00:00",
-            "total_seats": 200,
-            "price": 999.0,
+            "category": "Tech",
+            "date_time": "2026-12-28T10:00:00Z",
+            "ticket_price": 999.0,
+            "seats_available": 200,
         },
     )
     res = client.get("/api/events")
@@ -84,12 +87,13 @@ def test_admin_can_delete_event(client):
         "/api/events",
         headers=headers,
         json={
-            "title": "Temp Event",
-            "description": "To be deleted",
+            "event_code": "EVT-004",
+            "name": "Temp Event",
             "venue": "Delhi",
-            "event_date": "2026-12-30T15:00:00",
-            "total_seats": 30,
-            "price": 300.0,
+            "category": "Workshop",
+            "date_time": "2026-12-30T15:00:00Z",
+            "ticket_price": 300.0,
+            "seats_available": 30,
         },
     )
     event_id = create_res.json()["id"]

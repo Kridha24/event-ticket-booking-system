@@ -1,3 +1,4 @@
+from datetime import datetime
 from pydantic import BaseModel, EmailStr
 
 
@@ -24,3 +25,26 @@ class UserResponse(BaseModel):
 class TokenResponse(BaseModel):
     access_token: str
     token_type: str = "bearer"
+
+
+class EventCreate(BaseModel):
+    event_code: str
+    name: str
+    venue: str
+    category: str
+    date_time: datetime
+    ticket_price: float
+    seats_available: int
+
+
+class EventResponse(BaseModel):
+    id: int
+    event_code: str
+    name: str
+    venue: str
+    category: str
+    date_time: datetime
+    ticket_price: float
+    seats_available: int
+
+    model_config = {"from_attributes": True}
