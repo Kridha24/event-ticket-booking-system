@@ -6,7 +6,7 @@ from sqlalchemy.orm import sessionmaker
 
 TEST_DATABASE_URL = os.getenv(
     "TEST_DATABASE_URL",
-    "postgresql://kridha@localhost:5432/event_booking_test_db",
+    "postgresql+psycopg2://kridha@localhost:5432/event_booking_test_db",
 )
 
 engine = create_engine(TEST_DATABASE_URL)
