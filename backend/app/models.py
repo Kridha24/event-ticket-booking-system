@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, Numeric, String, UniqueConstraint
 from sqlalchemy.orm import relationship
 from app.database import Base
 
@@ -24,8 +24,8 @@ class Event(Base):
     name = Column(String, nullable=False)
     venue = Column(String, nullable=False)
     category = Column(String, nullable=False)
-    date_time = Column(DateTime(timezone=True), nullable=False)
-    ticket_price = Column(Float, nullable=False)
+    date_time = Column(DateTime(timezone=True), nullable=False, index=True)
+    ticket_price = Column(Numeric(10, 2), nullable=False)
     seats_available = Column(Integer, nullable=False)
 
     bookings = relationship("Booking", back_populates="event")
@@ -48,10 +48,10 @@ class Booking(Base):
     )
 
     id = Column(Integer, primary_key=True, index=True)
-    user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
-    event_id = Column(Integer, ForeignKey("events.id"), nullable=False)
+    user_id = Column(Integer, ForeignKey("users.id"), nullable=False, index=True)
+    event_id = Column(Integer, ForeignKey("events.id"), nullable=False, index=True)
     tickets = Column(Integer, nullable=False)
-    total_price = Column(Float, nullable=False)
+    total_price = Column(Numeric(10, 2), nullable=False)
     promo_code = Column(String, nullable=True)
     idempotency_key = Column(String, nullable=True)
     booked_at = Column(
@@ -59,7 +59,7 @@ class Booking(Base):
         default=lambda: datetime.now(timezone.utc),
         nullable=False,
     )
-    status = Column(String, default="confirmed", nullable=False)
+    status = Column(String, default="confirmed", nullable=False, index=True)
 
     user = relationship("User", back_populates="bookings")
     event = relationship("Event", back_populates="bookings")
