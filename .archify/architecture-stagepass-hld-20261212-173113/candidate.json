@@ -1,0 +1,157 @@
+{
+  "schema_version": 1,
+  "diagram_type": "architecture",
+  "meta": {
+    "title": "StagePass Event Ticket Booking — High-Level Architecture",
+    "output": ".archify/architecture-stagepass-hld-20261212-173113/stagepass-hld.html",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/Kridha24/event-ticket-booking-system.git",
+      "revision": "1fa20c396710aabfbb1d6785a3b868c9ec05d9d9"
+    }
+  },
+  "components": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "Users & Admins",
+      "sublabel": "Browser SPA",
+      "pos": [40, 230],
+      "size": [125, 62]
+    },
+    {
+      "id": "frontend",
+      "type": "frontend",
+      "label": "React 19 + Tailwind",
+      "sublabel": "Nginx :5173",
+      "pos": [240, 230],
+      "size": [145, 62],
+      "sources": [
+        { "path": "frontend/src/App.jsx", "line": 1, "end_line": 40 },
+        { "path": "frontend/src/api.js", "line": 1, "end_line": 63 }
+      ]
+    },
+    {
+      "id": "api",
+      "type": "backend",
+      "label": "FastAPI Routers",
+      "sublabel": "X-Request-ID :8000",
+      "pos": [470, 230],
+      "size": [155, 62],
+      "sources": [
+        { "path": "backend/app/main.py", "line": 22, "end_line": 62 },
+        { "path": "backend/app/routers/events.py", "line": 1, "end_line": 60 }
+      ]
+    },
+    {
+      "id": "rate_limiter",
+      "type": "security",
+      "label": "Rate Limiter",
+      "sublabel": "Sliding Window",
+      "tag": "429 Guard",
+      "pos": [470, 70],
+      "size": [155, 62],
+      "sources": [
+        { "path": "backend/app/rate_limit.py", "line": 9, "end_line": 43 },
+        { "path": "backend/app/routers/auth.py", "line": 12, "end_line": 30 }
+      ]
+    },
+    {
+      "id": "services",
+      "type": "backend",
+      "label": "Service Layer",
+      "sublabel": "Booking & Event Logic",
+      "pos": [715, 230],
+      "size": [155, 62],
+      "sources": [
+        { "path": "backend/app/services/booking_service.py", "line": 1, "end_line": 90 },
+        { "path": "backend/app/services/event_service.py", "line": 1, "end_line": 90 }
+      ]
+    },
+    {
+      "id": "jwt_auth",
+      "type": "security",
+      "label": "JWT & RBAC",
+      "sublabel": "HS256 + bcrypt",
+      "tag": "Admin / User",
+      "pos": [715, 70],
+      "size": [155, 62],
+      "sources": [
+        { "path": "backend/app/security.py", "line": 1, "end_line": 56 }
+      ]
+    },
+    {
+      "id": "postgres",
+      "type": "database",
+      "label": "PostgreSQL 16",
+      "sublabel": "Numeric(10,2) + Locks",
+      "pos": [965, 230],
+      "size": [155, 62],
+      "sources": [
+        { "path": "backend/app/models.py", "line": 1, "end_line": 65 },
+        { "path": "backend/app/database.py", "line": 1, "end_line": 16 }
+      ]
+    },
+    {
+      "id": "alembic",
+      "type": "cloud",
+      "label": "Alembic + Seed",
+      "sublabel": "Schema Migrations",
+      "pos": [965, 390],
+      "size": [155, 62],
+      "sources": [
+        { "path": "backend/alembic/env.py", "line": 1, "end_line": 40 },
+        { "path": "backend/Dockerfile", "line": 1, "end_line": 17 }
+      ]
+    }
+  ],
+  "boundaries": [
+    {
+      "kind": "security-group",
+      "label": "Auth & Middleware Guard",
+      "wraps": ["api", "rate_limiter", "jwt_auth"]
+    },
+    {
+      "kind": "region",
+      "label": "Docker Compose Stack (docker-compose.yml)",
+      "wraps": ["frontend", "api", "rate_limiter", "jwt_auth", "services", "postgres", "alembic"]
+    }
+  ],
+  "connections": [
+    { "id": "user-web", "from": "user", "to": "frontend", "label": "HTTPS", "variant": "emphasis" },
+    { "id": "web-api", "from": "frontend", "to": "api", "label": "REST + Bearer", "variant": "emphasis" },
+    { "id": "api-rate", "from": "api", "to": "rate_limiter", "label": "auth limit", "variant": "security", "fromSide": "top", "toSide": "bottom" },
+    { "id": "api-svc", "from": "api", "to": "services", "label": "delegate", "variant": "default" },
+    { "id": "svc-jwt", "from": "services", "to": "jwt_auth", "label": "verify role", "variant": "security", "fromSide": "top", "toSide": "bottom" },
+    { "id": "svc-db", "from": "services", "to": "postgres", "label": "FOR UPDATE SQL", "variant": "emphasis" },
+    { "id": "alembic-db", "from": "alembic", "to": "postgres", "label": "upgrade head", "variant": "dashed", "fromSide": "top", "toSide": "bottom" }
+  ],
+  "cards": [
+    {
+      "dot": "cyan",
+      "title": "Frontend & API Edge",
+      "items": [
+        "React 19 SPA with Tailwind CSS v4 served via Nginx",
+        "Auto-injects JWT Bearer & Idempotency-Key UUID headers",
+        "X-Request-ID correlation & timing middleware on FastAPI"
+      ]
+    },
+    {
+      "dot": "emerald",
+      "title": "Reliability & Concurrency",
+      "items": [
+        "PostgreSQL SELECT ... FOR UPDATE prevents overbooking",
+        "Numeric(10,2) precision + unique (user_id, idempotency_key)",
+        "49 backend pytest tests (95% coverage) & 12 Vitest tests"
+      ]
+    },
+    {
+      "dot": "rose",
+      "title": "Security & DevOps",
+      "items": [
+        "Sliding-window rate limiter protects /api/auth/* endpoints",
+        "Alembic migrations + Docker Compose + GitHub Actions CI"
+      ]
+    }
+  ]
+}

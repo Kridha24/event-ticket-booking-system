@@ -1,0 +1,115 @@
+{
+  "schema_version": 1,
+  "diagram_type": "sequence",
+  "meta": {
+    "title": "StagePass Booking Flow — Concurrency, Idempotency & Promo Locking (LLD)",
+    "output": ".archify/sequence-stagepass-booking-lld-20261212-173113/stagepass-booking-lld.html",
+    "viewBox": [1080, 650],
+    "column_fit": "spread",
+    "quality_profile": "showcase",
+    "repository": {
+      "url": "https://github.com/Kridha24/event-ticket-booking-system.git",
+      "revision": "1fa20c396710aabfbb1d6785a3b868c9ec05d9d9"
+    }
+  },
+  "participants": [
+    {
+      "id": "user",
+      "type": "external",
+      "label": "User",
+      "sublabel": "Browser"
+    },
+    {
+      "id": "spa",
+      "type": "frontend",
+      "label": "React SPA",
+      "sublabel": "api.js",
+      "sources": [
+        { "path": "frontend/src/api.js", "line": 53, "end_line": 58 }
+      ]
+    },
+    {
+      "id": "router",
+      "type": "backend",
+      "label": "Events Router",
+      "sublabel": "FastAPI",
+      "sources": [
+        { "path": "backend/app/routers/events.py", "line": 50, "end_line": 65 }
+      ]
+    },
+    {
+      "id": "auth",
+      "type": "security",
+      "label": "JWT Guard",
+      "sublabel": "get_current_user",
+      "sources": [
+        { "path": "backend/app/security.py", "line": 30, "end_line": 50 }
+      ]
+    },
+    {
+      "id": "svc",
+      "type": "backend",
+      "label": "Booking Service",
+      "sublabel": "create_booking",
+      "sources": [
+        { "path": "backend/app/services/booking_service.py", "line": 22, "end_line": 108 }
+      ]
+    },
+    {
+      "id": "db",
+      "type": "database",
+      "label": "PostgreSQL",
+      "sublabel": "Row Locks",
+      "sources": [
+        { "path": "backend/app/models.py", "line": 48, "end_line": 65 }
+      ]
+    }
+  ],
+  "segments": [
+    { "from": 150, "to": 250, "label": "Auth & Request" },
+    { "from": 260, "to": 430, "label": "Idempotency & Row-Locked Transaction" },
+    { "from": 440, "to": 530, "label": "Commit & Response" }
+  ],
+  "messages": [
+    { "id": "click-book", "from": "user", "to": "spa", "y": 160, "label": "click Book + promo", "variant": "default" },
+    { "id": "post-book", "from": "spa", "to": "router", "y": 188, "label": "POST /events/{id}/book + Idempotency-Key", "variant": "emphasis" },
+    { "id": "verify-jwt", "from": "router", "to": "auth", "y": 216, "label": "verify Bearer JWT", "variant": "security" },
+    { "id": "user-ok", "from": "auth", "to": "router", "y": 244, "label": "current_user", "variant": "return" },
+    { "id": "call-svc", "from": "router", "to": "svc", "y": 274, "label": "create_booking()", "variant": "default" },
+    { "id": "check-idem", "from": "svc", "to": "db", "y": 304, "label": "check (user_id, idempotency_key)", "variant": "dashed" },
+    { "id": "lock-event", "from": "svc", "to": "db", "y": 334, "label": "SELECT event FOR UPDATE", "variant": "emphasis" },
+    { "id": "lock-promo", "from": "svc", "to": "db", "y": 364, "label": "SELECT promo FOR UPDATE", "variant": "emphasis" },
+    { "id": "write-booking", "from": "svc", "to": "db", "y": 394, "label": "decrement seats + INSERT booking", "variant": "emphasis" },
+    { "id": "commit-ok", "from": "db", "to": "svc", "y": 424, "label": "COMMIT (or IntegrityError -> replay)", "variant": "return" },
+    { "id": "svc-return", "from": "svc", "to": "router", "y": 454, "label": "Booking + EventSummary", "variant": "return" },
+    { "id": "http-201", "from": "router", "to": "spa", "y": 484, "label": "201 Created JSON", "variant": "return" },
+    { "id": "render-ticket", "from": "spa", "to": "user", "y": 514, "label": "show confirmed + QR pass", "variant": "return" }
+  ],
+  "activations": [
+    { "participant": "spa", "from": 182, "to": 520, "type": "frontend" },
+    { "participant": "router", "from": 188, "to": 490, "type": "backend" },
+    { "participant": "auth", "from": 212, "to": 248, "type": "security" },
+    { "participant": "svc", "from": 274, "to": 460, "type": "backend" },
+    { "participant": "db", "from": 300, "to": 430, "type": "database" }
+  ],
+  "cards": [
+    {
+      "dot": "emerald",
+      "title": "Concurrency & Overbooking Guard",
+      "items": [
+        "SELECT ... FOR UPDATE serializes concurrent seat decrements",
+        "Rejects past events & invalid ticket counts before commit",
+        "Verified via 8-thread ThreadPoolExecutor test"
+      ]
+    },
+    {
+      "dot": "cyan",
+      "title": "Idempotency & Retries",
+      "items": [
+        "Frontend attaches crypto.randomUUID() Idempotency-Key",
+        "Unique constraint uq_user_idempotency prevents duplicates",
+        "IntegrityError triggers rollback and clean replay return"
+      ]
+    }
+  ]
+}

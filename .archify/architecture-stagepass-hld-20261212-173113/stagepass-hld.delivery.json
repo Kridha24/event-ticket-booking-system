@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "1fea005f-b4a2-41a5-b53d-f72e7240ac5a",
+  "status": "current",
+  "command": "deliver",
+  "type": "architecture",
+  "input": "/Users/kridha/Desktop/event-ticket-booking-system/.archify/architecture-stagepass-hld-20261212-173113/candidate.json",
+  "output": "/Users/kridha/Desktop/event-ticket-booking-system/.archify/architecture-stagepass-hld-20261212-173113/stagepass-hld.html",
+  "specification": {
+    "sha256": "79d101bcdb4a90447405ced4394667733212d122481bd152500a6ba3afd82573",
+    "bytes": 5232
+  },
+  "artifact": {
+    "sha256": "5dee2643d697fd63652c0b9e7539f00daa241c03a8c45ab0d97a5657335244f0",
+    "bytes": 764462
+  }
+}

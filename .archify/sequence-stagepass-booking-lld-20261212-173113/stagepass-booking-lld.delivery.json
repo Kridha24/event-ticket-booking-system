@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "receiptId": "a5ed529b-c8fd-49fa-bfb0-234fdd1513a8",
+  "status": "current",
+  "command": "deliver",
+  "type": "sequence",
+  "input": "/Users/kridha/Desktop/event-ticket-booking-system/.archify/sequence-stagepass-booking-lld-20261212-173113/candidate.json",
+  "output": "/Users/kridha/Desktop/event-ticket-booking-system/.archify/sequence-stagepass-booking-lld-20261212-173113/stagepass-booking-lld.html",
+  "specification": {
+    "sha256": "94c3baa338bb7199cec4007dd988db064d2263c2ba9925306ef8b1fe604d7e4a",
+    "bytes": 4675
+  },
+  "artifact": {
+    "sha256": "59f77bf219a5794f2a92af2d02ced4d1ccfdbbfaa4f8379ee42c78cfb45b6151",
+    "bytes": 761554
+  }
+}
