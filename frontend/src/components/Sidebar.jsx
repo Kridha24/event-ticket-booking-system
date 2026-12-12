@@ -99,7 +99,7 @@ export default function Sidebar({
           className="mb-6 flex items-center gap-2.5 px-2 text-xl font-extrabold tracking-tight"
         >
           <span className="size-3.5 rounded-full bg-linear-to-br from-indigo-400 via-fuchsia-400 to-cyan-400 shadow-[0_0_14px_rgb(244_114_182/0.85)]" />
-          <span className="bg-linear-to-r from-white via-purple-200 to-cyan-200 bg-clip-text text-transparent">
+          <span className="stagepass-wordmark bg-linear-to-r from-white via-purple-200 to-cyan-200 bg-clip-text text-transparent">
             StagePass
           </span>
         </button>
@@ -219,7 +219,7 @@ export default function Sidebar({
           className="flex items-center gap-2 text-lg font-extrabold"
         >
           <span className="size-3 rounded-full bg-linear-to-br from-indigo-400 to-pink-400" />
-          <span className="bg-linear-to-r from-white to-purple-300 bg-clip-text text-transparent">
+          <span className="stagepass-wordmark bg-linear-to-r from-white to-purple-300 bg-clip-text text-transparent">
             StagePass
           </span>
         </button>

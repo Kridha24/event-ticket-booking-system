@@ -9,7 +9,7 @@ function Detail({ label, children }) {
   return (
     <div>
       <span className="block text-[11px] text-slate-500">{label}</span>
-      <strong className="break-all text-slate-900">{children}</strong>
+      <strong className="break-all tabular-nums text-slate-900">{children}</strong>
     </div>
   );
 }
@@ -79,7 +79,7 @@ export default function ETicketModal({ booking, holder, onClose }) {
                 backfaceVisibility: "hidden",
                 transform: "rotateY(180deg)",
               }}
-              className="absolute inset-0 flex flex-col justify-between rounded-2xl border border-indigo-300/40 bg-linear-to-br from-slate-900 via-indigo-950 to-slate-900 p-4 text-slate-100 shadow-xl"
+              className="dark-surface absolute inset-0 flex flex-col justify-between rounded-2xl border border-indigo-300/40 bg-linear-to-br from-slate-900 via-indigo-950 to-slate-900 p-4 text-slate-100 shadow-xl"
             >
               <div>
                 <div className="flex items-center justify-between border-b border-white/15 pb-2.5 text-xs">

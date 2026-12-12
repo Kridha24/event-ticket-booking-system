@@ -11,10 +11,10 @@ const VARIANTS = {
     "shadow-[0_4px_16px_rgb(236_72_153/0.3)] hover:enabled:-translate-y-px " +
     "hover:enabled:shadow-[0_8px_22px_rgb(236_72_153/0.45)]",
   ghost:
-    "rounded-[10px] border border-white/15 bg-white/5 text-slate-50 " +
+    "btn-ghost-surface rounded-[10px] border border-white/15 bg-white/5 text-slate-50 " +
     "hover:enabled:border-white/25 hover:enabled:bg-white/10",
   danger:
-    "rounded-[9px] border border-red-500/35 bg-red-500/15 text-red-300 " +
+    "btn-danger-surface rounded-[9px] border border-red-500/35 bg-red-500/15 text-red-300 " +
     "hover:enabled:bg-red-500/25",
 };
 

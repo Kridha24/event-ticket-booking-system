@@ -358,7 +358,7 @@ export default function SettingsPage({
 
           <Panel>
             <h3 className="mb-2 text-lg font-bold text-white">Quick Run Commands</h3>
-            <pre className="overflow-x-auto rounded-xl border border-white/10 bg-ink-950 p-3.5 font-mono text-xs text-emerald-300">
+            <pre className="dark-surface overflow-x-auto rounded-xl border border-slate-700/60 bg-slate-900 p-3.5 font-mono text-xs text-emerald-300">
 {`# One-command full stack
 docker compose up --build
 

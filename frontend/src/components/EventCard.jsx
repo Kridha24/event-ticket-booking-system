@@ -117,11 +117,11 @@ function EventCard({ event, user, now, onSelect, onAddSeats, onEdit, onDelete })
         <div className="mb-4 flex items-center justify-between">
           <div>
             <span className="block text-[11px] text-slate-400">Starting at</span>
-            <span className="font-display text-2xl font-black text-white">
+            <span className="font-display text-2xl font-black tabular-nums text-white">
               {formatINR(event.ticket_price)}
             </span>
           </div>
-          <span className={`rounded-full border px-3 py-1 text-xs font-bold ${SEAT_BADGE[badgeTone]}`}>
+          <span className={`rounded-full border px-3 py-1 text-xs font-bold tabular-nums ${SEAT_BADGE[badgeTone]}`}>
             {status.isSoldOut ? "Sold Out" : `${event.seats_available} seats left`}
           </span>
         </div>

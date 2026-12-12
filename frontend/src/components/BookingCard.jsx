@@ -13,7 +13,7 @@ function Spec({ label, children }) {
   return (
     <div>
       <span className="block text-[11px] text-slate-400">{label}</span>
-      <strong className="text-[13px]">{children}</strong>
+      <strong className="text-[13px] tabular-nums">{children}</strong>
     </div>
   );
 }

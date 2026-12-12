@@ -8,7 +8,7 @@ function StatCard({ label, value, sub, accent = "text-white" }) {
       <span className="block text-[11px] font-bold tracking-wider text-slate-400 uppercase">
         {label}
       </span>
-      <h2 className={`font-display mt-1.5 text-2xl font-black ${accent}`}>{value}</h2>
+      <h2 className={`font-display mt-1.5 text-2xl font-black tabular-nums ${accent}`}>{value}</h2>
       {sub && <span className="mt-1 block text-xs text-slate-400">{sub}</span>}
     </Panel>
   );
@@ -136,7 +136,7 @@ export default function AdminDashboard({
                       ({item.event_code} · {item.category})
                     </span>
                   </strong>
-                  <span className="text-slate-300">
+                  <span className="tabular-nums text-slate-300">
                     {item.tickets_sold} sold · {item.seats_available} left ({item.occupancy_pct}%) ·{" "}
                     <strong className="text-white">{formatINR(item.revenue)}</strong>
                   </span>

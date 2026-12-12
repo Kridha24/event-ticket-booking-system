@@ -76,7 +76,7 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
             </div>
             <div className="rounded-2xl border border-white/15 bg-ink-950/80 px-4 py-2.5 backdrop-blur-md">
               <span className="block text-[11px] text-slate-400">Seats Available</span>
-              <strong className="font-display text-lg font-extrabold text-emerald-400">
+              <strong className="font-display text-lg font-extrabold tabular-nums text-emerald-400">
                 {status.isSoldOut ? "Sold Out" : `${event.seats_available} left`}
               </strong>
             </div>
@@ -207,7 +207,7 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
             </div>
           </div>
 
-          <div className="mb-5 flex flex-col gap-2.5 border-y border-white/10 py-4 text-sm">
+          <div className="mb-5 flex flex-col gap-2.5 border-y border-white/10 py-4 text-sm tabular-nums">
             <div className="flex justify-between text-slate-300">
               <span>Subtotal ({qty} × {formatINR(event.ticket_price)})</span>
               <span>{formatINR(subtotal)}</span>
@@ -220,7 +220,7 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
             )}
             <div className="flex justify-between text-base font-extrabold text-white">
               <span>Total Payable</span>
-              <span className="font-display text-xl">{formatINR(estTotal)}</span>
+              <span className="font-display text-xl tabular-nums">{formatINR(estTotal)}</span>
             </div>
           </div>
 
