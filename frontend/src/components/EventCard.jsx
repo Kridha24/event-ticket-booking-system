@@ -68,6 +68,7 @@ function EventCard({
   event,
   user,
   now,
+  motionEnabled = true,
   waitlistStatus = null,
   onSelect,
   onJoinWaitlist,
@@ -88,7 +89,7 @@ function EventCard({
       : "Book Tickets →";
 
   return (
-    <Tilt3DCard className="rounded-[20px] hover:z-10" maxTilt={7}>
+    <Tilt3DCard className="rounded-[20px] hover:z-10" maxTilt={7} disabled={!motionEnabled}>
       <article
         data-testid={`event-card-${event.id}`}
         onClick={() => {

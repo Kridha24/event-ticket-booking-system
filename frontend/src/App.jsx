@@ -377,6 +377,7 @@ export default function App() {
                             event={ev}
                             user={user}
                             now={now}
+                            motionEnabled={motionEnabled}
                             waitlistStatus={wl?.status ?? null}
                             onSelect={setSelectedEvent}
                             onJoinWaitlist={handleJoinWaitlist}

@@ -130,6 +130,66 @@ export default function AdminDashboard({
         />
       </div>
 
+      {/* Live Concurrency & Operational Telemetry */}
+      {analytics?.telemetry && (
+        <Panel className="mb-6">
+          <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 className="font-display text-lg font-extrabold text-white">
+                Live Concurrency &amp; Telemetry Feed
+              </h3>
+              <p className="text-xs text-slate-400">
+                Real-time row-lock holds, idempotent retry deduplications, waitlist promotions, and gate check-ins.
+              </p>
+            </div>
+          </div>
+          <div className="mb-4 grid grid-cols-2 gap-3 sm:grid-cols-4">
+            <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+              <span className="text-[11px] text-slate-400">Active 5m Holds</span>
+              <div className="font-display text-xl font-black tabular-nums text-cyan-300">
+                {analytics.active_seat_holds ?? 0}
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+              <span className="text-[11px] text-slate-400">Checked-In Passes</span>
+              <div className="font-display text-xl font-black tabular-nums text-emerald-400">
+                {analytics.checked_in_count ?? 0}
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+              <span className="text-[11px] text-slate-400">Idempotent Replays</span>
+              <div className="font-display text-xl font-black tabular-nums text-fuchsia-300">
+                {analytics.telemetry.idempotent_replays ?? 0}
+              </div>
+            </div>
+            <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+              <span className="text-[11px] text-slate-400">Waitlist Queue</span>
+              <div className="font-display text-xl font-black tabular-nums text-amber-300">
+                {analytics.waitlist_waiting_count ?? 0} waiting · {analytics.waitlist_notified_count ?? 0} notified
+              </div>
+            </div>
+          </div>
+
+          {analytics.telemetry.recent_events?.length > 0 && (
+            <div className="max-h-40 divide-y divide-white/10 overflow-y-auto text-xs">
+              {analytics.telemetry.recent_events.map((ev, idx) => (
+                <div key={`${ev.timestamp}-${idx}`} className="flex flex-wrap items-center justify-between gap-2 py-2">
+                  <div className="flex items-center gap-2">
+                    <span className="rounded-full bg-indigo-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-indigo-300">
+                      {ev.action}
+                    </span>
+                    <span className="text-slate-200">{ev.detail}</span>
+                  </div>
+                  <span className="font-mono text-[10px] text-slate-400">
+                    {new Date(ev.timestamp).toLocaleTimeString("en-IN")}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
+      )}
+
       {/* Gate Check-In Scanner */}
       <Panel className="mb-6">
         <div className="mb-3 flex flex-wrap items-center justify-between gap-2">

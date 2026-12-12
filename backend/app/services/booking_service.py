@@ -7,6 +7,7 @@ from sqlalchemy.orm import Session
 from app.models import Booking, Event, EventTier, PromoCode, SeatHold, User, WaitlistEntry
 from app.schemas import BookingCreate, SeatHoldRequest, VerifyPassResponse
 from app.security import compute_pass_hmac, format_signed_pass_token, parse_signed_pass_token
+from app.telemetry import telemetry_store
 
 
 def _ensure_future_event(event: Event) -> None:
@@ -128,6 +129,11 @@ def create_booking(
             .first()
         )
         if existing_booking:
+            telemetry_store.record(
+                "IDEMPOTENT_REPLAY",
+                f"Deduplicated retry for booking #{existing_booking.id}",
+                counter="idempotent_replays",
+            )
             return existing_booking
 
     event = db.query(Event).filter(Event.id == payload.event_id).with_for_update().first()
@@ -345,6 +351,11 @@ def cancel_user_booking(db: Session, current_user: User, booking_id: int) -> Boo
                 if entry.quantity <= budget:
                     entry.status = "NOTIFIED"
                     budget -= entry.quantity
+                    telemetry_store.record(
+                        "WAITLIST_PROMOTED",
+                        f"User #{entry.user_id} promoted for event #{event.id}",
+                        counter="waitlist_promotions",
+                    )
                 if budget <= 0:
                     break
 
@@ -417,6 +428,11 @@ def verify_and_checkin_pass(
     booking.checked_in_by = admin_user.id
     db.commit()
     db.refresh(booking)
+    telemetry_store.record(
+        "GATE_CHECKIN",
+        f"Checked in booking #{booking.id} ({booking.tickets} ticket(s))",
+        counter="checkins_completed",
+    )
 
     return VerifyPassResponse(
         status="VALID_CHECKED_IN",

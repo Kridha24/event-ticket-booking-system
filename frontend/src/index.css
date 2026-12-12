@@ -277,6 +277,17 @@
   color: #f5d0fe !important;
 }
 
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
 /* Keep the StagePass brand gradient text vibrant in light mode */
 [data-theme="light"] .bg-clip-text.text-transparent {
   -webkit-text-fill-color: transparent;

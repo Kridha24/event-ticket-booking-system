@@ -2,8 +2,9 @@ from datetime import date, datetime, time, timezone
 from fastapi import HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
-from app.models import Booking, Event, EventTier, User
+from app.models import Booking, Event, EventTier, SeatHold, User, WaitlistEntry
 from app.schemas import EventCreate, EventUpdate
+from app.telemetry import telemetry_store
 
 
 def list_all_events(db: Session, limit: int | None = None, offset: int = 0) -> list[Event]:
@@ -200,6 +201,21 @@ def get_events_analytics(db: Session) -> dict:
         if total_capacity_all > 0
         else 0.0
     )
+    now = datetime.now(timezone.utc)
+    active_seat_holds = (
+        db.query(SeatHold)
+        .filter(SeatHold.released.is_(False), SeatHold.expires_at > now)
+        .count()
+    )
+    waitlist_waiting_count = (
+        db.query(WaitlistEntry).filter(WaitlistEntry.status == "WAITING").count()
+    )
+    waitlist_notified_count = (
+        db.query(WaitlistEntry).filter(WaitlistEntry.status == "NOTIFIED").count()
+    )
+    checked_in_count = (
+        db.query(Booking).filter(Booking.checked_in_at.isnot(None)).count()
+    )
 
     return {
         "total_events": len(events),
@@ -214,5 +230,10 @@ def get_events_analytics(db: Session) -> dict:
         "total_admins": total_admins,
         "total_capacity": total_capacity_all,
         "overall_occupancy_pct": overall_occupancy_pct,
+        "active_seat_holds": active_seat_holds,
+        "waitlist_waiting_count": waitlist_waiting_count,
+        "waitlist_notified_count": waitlist_notified_count,
+        "checked_in_count": checked_in_count,
+        "telemetry": telemetry_store.snapshot(),
         "events": breakdown,
     }
