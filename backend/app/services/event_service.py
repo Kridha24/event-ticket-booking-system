@@ -2,7 +2,7 @@ from datetime import date, datetime, time, timezone
 from fastapi import HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
-from app.models import Booking, Event, User
+from app.models import Booking, Event, EventTier, User
 from app.schemas import EventCreate, EventUpdate
 
 
@@ -56,8 +56,24 @@ def create_new_event(db: Session, payload: EventCreate) -> Event:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Event code already exists",
         )
-    event = Event(**payload.model_dump())
+    data = payload.model_dump(exclude={"tiers"})
+    if payload.tiers:
+        data["seats_available"] = sum(t.seats_total for t in payload.tiers)
+        data["ticket_price"] = min(t.price for t in payload.tiers)
+    event = Event(**data)
     db.add(event)
+    db.flush()
+    if payload.tiers:
+        for tier in payload.tiers:
+            db.add(
+                EventTier(
+                    event_id=event.id,
+                    name=tier.name.strip(),
+                    price=tier.price,
+                    seats_total=tier.seats_total,
+                    seats_available=tier.seats_total,
+                )
+            )
     db.commit()
     db.refresh(event)
     return event

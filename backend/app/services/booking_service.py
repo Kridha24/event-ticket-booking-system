@@ -3,7 +3,7 @@ from datetime import datetime, timezone
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from app.models import Booking, Event, PromoCode, User
+from app.models import Booking, Event, EventTier, PromoCode, User
 from app.schemas import BookingCreate, VerifyPassResponse
 from app.security import compute_pass_hmac, format_signed_pass_token, parse_signed_pass_token
 
@@ -51,7 +51,38 @@ def create_booking(
             detail="Not enough seats available",
         )
 
-    gross_total = float(event.ticket_price) * payload.tickets
+    unit_price = float(event.ticket_price)
+    selected_tier_name: str | None = None
+    event_tiers = (
+        db.query(EventTier)
+        .filter(EventTier.event_id == event.id)
+        .with_for_update()
+        .all()
+    )
+    if event_tiers:
+        if payload.tier_name and payload.tier_name.strip():
+            target = payload.tier_name.strip().lower()
+            tier = next((t for t in event_tiers if t.name.lower() == target), None)
+            if not tier:
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail=f"Tier '{payload.tier_name}' not found for this event",
+                )
+        else:
+            tier = next(
+                (t for t in event_tiers if t.seats_available >= payload.tickets),
+                event_tiers[0],
+            )
+        if tier.seats_available < payload.tickets:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Not enough seats available in {tier.name} tier",
+            )
+        tier.seats_available -= payload.tickets
+        unit_price = float(tier.price)
+        selected_tier_name = tier.name
+
+    gross_total = unit_price * payload.tickets
     applied_code: str | None = None
 
     if payload.promo_code and payload.promo_code.strip():
@@ -89,6 +120,7 @@ def create_booking(
         tickets=payload.tickets,
         total_price=gross_total,
         promo_code=applied_code,
+        tier_name=selected_tier_name,
         idempotency_key=clean_key,
         status="confirmed",
     )
@@ -166,6 +198,18 @@ def cancel_user_booking(db: Session, current_user: User, booking_id: int) -> Boo
     if event:
         _ensure_future_event(event)
         event.seats_available += booking.tickets
+        if booking.tier_name:
+            tier = (
+                db.query(EventTier)
+                .filter(
+                    EventTier.event_id == event.id,
+                    EventTier.name == booking.tier_name,
+                )
+                .with_for_update()
+                .first()
+            )
+            if tier:
+                tier.seats_available += booking.tickets
 
     if booking.promo_code:
         promo = db.query(PromoCode).filter(PromoCode.code == booking.promo_code).with_for_update().first()

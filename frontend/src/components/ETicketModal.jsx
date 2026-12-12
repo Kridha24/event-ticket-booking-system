@@ -58,11 +58,18 @@ export default function ETicketModal({ booking, holder, onClose }) {
                       {formatEventDate(event.date_time)}
                     </p>
                   )}
-                  {booking.promo_code && (
-                    <span className="mt-1.5 inline-block rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-semibold text-green-700">
-                      Promo: {booking.promo_code}
-                    </span>
-                  )}
+                  <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {booking.tier_name && (
+                      <span className="inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
+                        {booking.tier_name} Tier
+                      </span>
+                    )}
+                    {booking.promo_code && (
+                      <span className="inline-block rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-semibold text-green-700">
+                        Promo: {booking.promo_code}
+                      </span>
+                    )}
+                  </div>
                 </div>
               </div>
               <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-dashed border-slate-200 pt-3 text-[13px]">

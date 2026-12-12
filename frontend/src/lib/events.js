@@ -44,13 +44,23 @@ export function toDatetimeLocal(isoString) {
 
 /** Convert an event form (string inputs) into the API payload shape. */
 export function toEventPayload(form) {
-  return {
+  const base = {
     event_code: form.event_code.trim(),
     name: form.name.trim(),
     venue: form.venue.trim(),
     category: form.category,
     date_time: new Date(form.date_time).toISOString(),
-    ticket_price: Number(form.ticket_price),
-    seats_available: Number(form.seats_available),
+    ticket_price: Number(form.ticket_price || 0),
+    seats_available: Number(form.seats_available || 0),
   };
+  if (form.useTiers && Array.isArray(form.tiers) && form.tiers.length > 0) {
+    base.tiers = form.tiers
+      .filter((t) => Number(t.seats_total) > 0)
+      .map((t) => ({
+        name: t.name.trim(),
+        price: Number(t.price),
+        seats_total: Number(t.seats_total),
+      }));
+  }
+  return base;
 }

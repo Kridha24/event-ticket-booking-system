@@ -37,6 +37,22 @@ class ProfileUpdateResponse(BaseModel):
     token_type: str = "bearer"
 
 
+class EventTierCreate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=40)
+    price: float = Field(..., ge=0)
+    seats_total: StrictInt = Field(..., gt=0)
+
+
+class EventTierResponse(BaseModel):
+    id: int
+    name: str
+    price: float
+    seats_total: int
+    seats_available: int
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class EventCreate(BaseModel):
     event_code: str = Field(..., min_length=1)
     name: str = Field(..., min_length=1)
@@ -45,6 +61,7 @@ class EventCreate(BaseModel):
     date_time: datetime
     ticket_price: float = Field(..., ge=0)
     seats_available: StrictInt = Field(..., ge=0)
+    tiers: list[EventTierCreate] | None = None
 
 
 class EventUpdate(BaseModel):
@@ -70,6 +87,7 @@ class EventResponse(BaseModel):
     date_time: datetime
     ticket_price: float
     seats_available: int
+    tiers: list[EventTierResponse] = []
 
     model_config = ConfigDict(from_attributes=True)
 
@@ -98,12 +116,16 @@ class PromoToggleRequest(BaseModel):
 class EventBookRequest(BaseModel):
     tickets: StrictInt = Field(..., gt=0)
     promo_code: str | None = None
+    tier_name: str | None = None
+    tier_name: str | None = None
 
 
 class BookingCreate(BaseModel):
     event_id: int
     tickets: StrictInt = Field(..., gt=0)
     promo_code: str | None = None
+    tier_name: str | None = None
+    tier_name: str | None = None
 
 
 class BookingEventSummary(BaseModel):
@@ -126,6 +148,7 @@ class BookingResponse(BaseModel):
     tickets: int
     total_price: float
     promo_code: str | None = None
+    tier_name: str | None = None
     booked_at: datetime
     status: str
     pass_signature: str | None = None

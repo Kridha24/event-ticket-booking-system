@@ -61,7 +61,12 @@ def book_event_tickets(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    booking_payload = BookingCreate(event_id=event_id, tickets=payload.tickets, promo_code=payload.promo_code)
+    booking_payload = BookingCreate(
+        event_id=event_id,
+        tickets=payload.tickets,
+        promo_code=payload.promo_code,
+        tier_name=payload.tier_name,
+    )
     return booking_service.create_booking(db, current_user, booking_payload, idempotency_key)
 
 

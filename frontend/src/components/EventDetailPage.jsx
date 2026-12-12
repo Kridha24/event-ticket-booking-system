@@ -23,24 +23,37 @@ const OFFERS = [
  */
 export default function EventDetailPage({ event, user, now, onBack, onBook }) {
   const status = getEventStatus(event, now);
+  const tiers = event.tiers ?? [];
+  const [selectedTierName, setSelectedTierName] = useState(
+    () => (tiers.find((t) => t.seats_available > 0) ?? tiers[0])?.name ?? null
+  );
+  const activeTier = tiers.find((t) => t.name === selectedTierName) ?? null;
+
   const [qty, setQty] = useState(1);
   const [promo, setPromo] = useState("");
   const [submitting, setSubmitting] = useState(false);
 
-  const maxQty = Math.max(1, event.seats_available);
+  const unitPrice = activeTier ? activeTier.price : event.ticket_price;
+  const availableForSelection = activeTier ? activeTier.seats_available : event.seats_available;
+  const canBookSelection = !status.isStarted && availableForSelection > 0;
+  const maxQty = Math.max(1, availableForSelection);
   const clampQty = (v) => Math.min(maxQty, Math.max(1, Math.floor(Number(v) || 1)));
   const bannerImg = getEventBannerImage(event.category);
   const displayName = user?.name || user?.sub?.split("@")[0] || "Attendee";
 
   const matchedOffer = OFFERS.find((o) => o.code === promo.trim().toUpperCase());
-  const subtotal = event.ticket_price * qty;
+  const subtotal = unitPrice * qty;
   const estDiscount = matchedOffer ? Math.round((subtotal * matchedOffer.pct) / 100) : 0;
   const estTotal = Math.max(0, subtotal - estDiscount);
 
   const handleConfirm = async () => {
     setSubmitting(true);
     try {
-      await onBook(event, qty, promo.trim());
+      if (activeTier) {
+        await onBook(event, qty, promo.trim(), activeTier.name);
+      } else {
+        await onBook(event, qty, promo.trim());
+      }
     } finally {
       setSubmitting(false);
     }
@@ -87,6 +100,50 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
       {/* 2-Column Details + Checkout */}
       <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
         <div className="flex flex-col gap-5">
+          {/* Interactive Ticket Tiers */}
+          {tiers.length > 0 && (
+            <Panel>
+              <h2 className="font-display mb-1 text-lg font-bold text-white">
+                Select Ticket Tier
+              </h2>
+              <p className="mb-3.5 text-xs text-slate-400">
+                Choose your seating category for live pricing &amp; availability.
+              </p>
+              <div className="grid gap-3 sm:grid-cols-3">
+                {tiers.map((tier) => {
+                  const selected = tier.name === activeTier?.name;
+                  const sold = tier.seats_available <= 0;
+                  return (
+                    <button
+                      key={tier.name}
+                      type="button"
+                      disabled={sold}
+                      onClick={() => {
+                        setSelectedTierName(tier.name);
+                        setQty(1);
+                      }}
+                      className={`rounded-2xl border p-3.5 text-left transition ${
+                        selected
+                          ? "border-fuchsia-400 bg-fuchsia-500/15 shadow-[0_0_20px_rgb(217_70_239/0.25)]"
+                          : "border-white/10 bg-white/5 hover:border-white/25"
+                      } disabled:opacity-45`}
+                    >
+                      <div className="flex items-center justify-between">
+                        <strong className="text-sm text-white">{tier.name}</strong>
+                        <span className="text-[11px] font-bold tabular-nums text-emerald-400">
+                          {sold ? "Sold Out" : `${tier.seats_available} left`}
+                        </span>
+                      </div>
+                      <div className="font-display mt-1.5 text-lg font-black tabular-nums text-cyan-300">
+                        {formatINR(tier.price)}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </Panel>
+          )}
+
           {/* Attendee / User Details */}
           <Panel>
             <h2 className="font-display mb-1 text-lg font-bold text-white">Attendee Details</h2>
@@ -172,14 +229,16 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
 
           <div className="mb-4 flex items-center justify-between rounded-2xl border border-white/10 bg-white/5 p-3.5">
             <div>
-              <span className="block text-xs text-slate-400">Select Tickets</span>
-              <strong className="text-sm text-white">{formatINR(event.ticket_price)} / ticket</strong>
+              <span className="block text-xs text-slate-400">
+                {activeTier ? `${activeTier.name} Tier` : "Select Tickets"}
+              </span>
+              <strong className="text-sm tabular-nums text-white">{formatINR(unitPrice)} / ticket</strong>
             </div>
             <div className="inline-flex items-center rounded-xl border border-white/15 bg-ink-950/60">
               <button
                 type="button"
                 aria-label="Decrease tickets"
-                disabled={!status.canBook || qty <= 1}
+                disabled={!canBookSelection || qty <= 1}
                 onClick={() => setQty(qty - 1)}
                 className="h-9 w-8 font-bold text-white disabled:opacity-40"
               >
@@ -190,7 +249,7 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
                 min="1"
                 max={maxQty}
                 aria-label={`Tickets for ${event.name}`}
-                disabled={!status.canBook}
+                disabled={!canBookSelection}
                 value={qty}
                 onChange={(e) => setQty(clampQty(e.target.value))}
                 className="w-11 [appearance:textfield] bg-transparent text-center text-sm font-bold text-white outline-none disabled:opacity-40 [&::-webkit-inner-spin-button]:appearance-none"
@@ -198,7 +257,7 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
               <button
                 type="button"
                 aria-label="Increase tickets"
-                disabled={!status.canBook || qty >= maxQty}
+                disabled={!canBookSelection || qty >= maxQty}
                 onClick={() => setQty(qty + 1)}
                 className="h-9 w-8 font-bold text-white disabled:opacity-40"
               >
@@ -209,7 +268,7 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
 
           <div className="mb-5 flex flex-col gap-2.5 border-y border-white/10 py-4 text-sm tabular-nums">
             <div className="flex justify-between text-slate-300">
-              <span>Subtotal ({qty} × {formatINR(event.ticket_price)})</span>
+              <span>Subtotal ({qty} × {formatINR(unitPrice)})</span>
               <span>{formatINR(subtotal)}</span>
             </div>
             {estDiscount > 0 && (
@@ -226,14 +285,14 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
 
           <Button
             size="lg"
-            disabled={!status.canBook || submitting}
+            disabled={!canBookSelection || submitting}
             onClick={handleConfirm}
           >
             {submitting
               ? "Confirming Seats..."
               : status.isStarted
                 ? "Event Started"
-                : status.isSoldOut
+                : availableForSelection <= 0
                   ? "Sold Out"
                   : `Confirm & Book · ${formatINR(estTotal)}`}
           </Button>

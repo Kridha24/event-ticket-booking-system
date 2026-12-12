@@ -221,12 +221,13 @@ export default function App() {
     });
   };
 
-  const handleBook = async (event, qty, promo) => {
+  const handleBook = async (event, qty, promo, tierName = null) => {
     try {
       await api.bookTickets({
         event_id: event.id,
         tickets: qty,
         ...(promo ? { promo_code: promo } : {}),
+        ...(tierName ? { tier_name: tierName } : {}),
       });
       await refreshAll();
       setSelectedEvent(null);

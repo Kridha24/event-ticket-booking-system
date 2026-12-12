@@ -29,6 +29,30 @@ class Event(Base):
     seats_available = Column(Integer, nullable=False)
 
     bookings = relationship("Booking", back_populates="event")
+    tiers = relationship(
+        "EventTier",
+        back_populates="event",
+        cascade="all, delete-orphan",
+        order_by="EventTier.price.desc()",
+    )
+
+
+class EventTier(Base):
+    __tablename__ = "event_tiers"
+    __table_args__ = (
+        UniqueConstraint("event_id", "name", name="uq_event_tier_name"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    event_id = Column(
+        Integer, ForeignKey("events.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    name = Column(String, nullable=False)
+    price = Column(Numeric(10, 2), nullable=False)
+    seats_total = Column(Integer, nullable=False)
+    seats_available = Column(Integer, nullable=False)
+
+    event = relationship("Event", back_populates="tiers")
 
 
 class PromoCode(Base):
@@ -54,6 +78,7 @@ class Booking(Base):
     tickets = Column(Integer, nullable=False)
     total_price = Column(Numeric(10, 2), nullable=False)
     promo_code = Column(String, nullable=True)
+    tier_name = Column(String, nullable=True)
     idempotency_key = Column(String, nullable=True)
     booked_at = Column(
         DateTime(timezone=True),
