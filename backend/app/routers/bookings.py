@@ -4,6 +4,7 @@ from app.database import get_db
 from app.models import Booking, Event, User
 from app.schemas import BookingCreate, BookingResponse
 from app.security import get_current_user
+from app.services import booking_service
 
 router = APIRouter(prefix="/api/bookings", tags=["Bookings"])
 
@@ -14,28 +15,7 @@ def book_tickets(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    event = db.query(Event).filter(Event.id == payload.event_id).with_for_update().first()
-    if not event:
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
-
-    if event.seats_available < payload.tickets:
-        raise HTTPException(
-            status_code=status.HTTP_400_BAD_REQUEST,
-            detail="Not enough seats available",
-        )
-
-    event.seats_available -= payload.tickets
-    booking = Booking(
-        user_id=current_user.id,
-        event_id=event.id,
-        tickets=payload.tickets,
-        total_price=event.ticket_price * payload.tickets,
-        status="confirmed",
-    )
-    db.add(booking)
-    db.commit()
-    db.refresh(booking)
-    return booking
+    return booking_service.create_booking(db, current_user, payload)
 
 
 @router.get("/me", response_model=list[BookingResponse])
@@ -72,6 +52,7 @@ def cancel_booking(
 
     event = db.query(Event).filter(Event.id == booking.event_id).with_for_update().first()
     if event:
+        booking_service._ensure_future_event(event)
         event.seats_available += booking.tickets
 
     booking.status = "cancelled"

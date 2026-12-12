@@ -1,8 +1,9 @@
 from datetime import date, datetime, time, timezone
 from fastapi import APIRouter, Depends, HTTPException, Query, status
+from sqlalchemy import func
 from sqlalchemy.orm import Session
 from app.database import get_db
-from app.models import Event, User
+from app.models import Booking, Event, User
 from app.schemas import AddSeatsRequest, EventCreate, EventResponse, EventUpdate
 from app.security import require_admin
 
@@ -26,7 +27,6 @@ def search_events(
     db: Session = Depends(get_db),
 ):
     query = db.query(Event)
-
     if name:
         query = query.filter(Event.name.ilike(f"%{name.strip()}%"))
     if venue:
@@ -43,8 +43,54 @@ def search_events(
         query = query.filter(Event.ticket_price >= min_price)
     if max_price is not None:
         query = query.filter(Event.ticket_price <= max_price)
-
     return query.order_by(Event.date_time.asc()).all()
+
+
+@router.get("/analytics")
+def events_analytics(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    events = db.query(Event).order_by(Event.date_time.asc()).all()
+    breakdown = []
+    total_revenue = 0.0
+    total_tickets_sold = 0
+
+    for ev in events:
+        sold, rev = (
+            db.query(
+                func.coalesce(func.sum(Booking.tickets), 0),
+                func.coalesce(func.sum(Booking.total_price), 0.0),
+            )
+            .filter(Booking.event_id == ev.id, Booking.status == "confirmed")
+            .one()
+        )
+        sold = int(sold)
+        rev = float(rev)
+        total_capacity = sold + ev.seats_available
+        occupancy_pct = round((sold / total_capacity) * 100, 1) if total_capacity > 0 else 0.0
+
+        total_revenue += rev
+        total_tickets_sold += sold
+        breakdown.append(
+            {
+                "event_id": ev.id,
+                "event_code": ev.event_code,
+                "name": ev.name,
+                "category": ev.category,
+                "tickets_sold": sold,
+                "seats_available": ev.seats_available,
+                "occupancy_pct": occupancy_pct,
+                "revenue": rev,
+            }
+        )
+
+    return {
+        "total_events": len(events),
+        "total_tickets_sold": total_tickets_sold,
+        "total_revenue": total_revenue,
+        "events": breakdown,
+    }
 
 
 @router.post("", response_model=EventResponse, status_code=status.HTTP_201_CREATED)
@@ -59,7 +105,6 @@ def create_event(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Event code already exists",
         )
-
     event = Event(**payload.model_dump())
     db.add(event)
     db.commit()
@@ -123,6 +168,19 @@ def delete_event(
     event = db.query(Event).filter(Event.id == event_id).first()
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
+
+    active_bookings = (
+        db.query(Booking)
+        .filter(Booking.event_id == event_id, Booking.status == "confirmed")
+        .count()
+    )
+    if active_bookings > 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Cannot delete event with active confirmed bookings",
+        )
+
+    db.query(Booking).filter(Booking.event_id == event_id).delete()
     db.delete(event)
     db.commit()
     return None
