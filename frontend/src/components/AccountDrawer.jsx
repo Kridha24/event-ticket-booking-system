@@ -10,10 +10,12 @@ export default function AccountDrawer({
   user,
   colorMode = "dark",
   activeBookingsCount = 0,
+  savedCount = 0,
   waitlist = [],
   onClose,
   onOpenAuth,
   onNavigate,
+  onOpenNotifications,
   onOpenOffers,
   onLogout,
 }) {
@@ -45,11 +47,7 @@ export default function AccountDrawer({
       locked: false,
       onClick: () => {
         onClose();
-        if (!user) {
-          onOpenAuth("login", "tickets");
-        } else {
-          onNavigate("tickets");
-        }
+        onOpenNotifications?.();
       },
     },
     {
@@ -73,17 +71,11 @@ export default function AccountDrawer({
       id: "waitlist",
       icon: "⏳",
       title: "Waitlist & Saved Events",
-      subtitle: user
-        ? `${waitingCount} waiting · ${notifiedCount} unlocked`
-        : "View tracked events & waitlist status",
-      locked: !user,
+      subtitle: `${savedCount} saved · ${waitingCount} waiting · ${notifiedCount} unlocked`,
+      locked: false,
       onClick: () => {
         onClose();
-        if (!user) {
-          onOpenAuth("login", "tickets");
-        } else {
-          onNavigate("tickets");
-        }
+        onNavigate("waitlist");
       },
     },
     {
@@ -120,7 +112,7 @@ export default function AccountDrawer({
       locked: false,
       onClick: () => {
         onClose();
-        onNavigate("settings");
+        onNavigate("help");
       },
     },
     {

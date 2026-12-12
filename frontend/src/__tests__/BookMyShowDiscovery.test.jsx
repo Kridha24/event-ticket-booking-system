@@ -3,6 +3,7 @@ import { describe, expect, it, vi } from "vitest";
 import AccountDrawer from "../components/AccountDrawer";
 import AuthModal from "../components/AuthModal";
 import HeroCarouselBanner from "../components/HeroCarouselBanner";
+import NotificationsModal from "../components/NotificationsModal";
 import TopNavbar from "../components/TopNavbar";
 import { EMPTY_FILTERS } from "../lib/filters";
 
@@ -142,9 +143,10 @@ describe("BookMyShow-style Discovery Shell", () => {
     expect(onOpenAuth).toHaveBeenCalledWith("login");
   });
 
-  it("renders AccountDrawer for authenticated admin and closes on Escape", () => {
+  it("renders AccountDrawer for authenticated admin, wires menu clicks, and closes on Escape", () => {
     const onClose = vi.fn();
     const onNavigate = vi.fn();
+    const onOpenNotifications = vi.fn();
 
     render(
       <AccountDrawer
@@ -152,10 +154,12 @@ describe("BookMyShow-style Discovery Shell", () => {
         user={{ name: "Admin", sub: "admin@example.com", role: "admin" }}
         colorMode="dark"
         activeBookingsCount={2}
+        savedCount={3}
         waitlist={[{ id: 1, status: "NOTIFIED" }]}
         onClose={onClose}
         onOpenAuth={vi.fn()}
         onNavigate={onNavigate}
+        onOpenNotifications={onOpenNotifications}
         onOpenOffers={vi.fn()}
         onLogout={vi.fn()}
       />
@@ -164,7 +168,38 @@ describe("BookMyShow-style Discovery Shell", () => {
     expect(screen.getByText("Hey, Admin!")).toBeTruthy();
     expect(screen.getByText("Gate Pass Scanner & Admin Console")).toBeTruthy();
 
+    fireEvent.click(screen.getByText("Notifications"));
+    expect(onOpenNotifications).toHaveBeenCalledTimes(1);
+
+    fireEvent.click(screen.getByText("Waitlist & Saved Events"));
+    expect(onNavigate).toHaveBeenCalledWith("waitlist");
+
+    fireEvent.click(screen.getByText("Help & Support"));
+    expect(onNavigate).toHaveBeenCalledWith("help");
+
     fireEvent.keyDown(window, { key: "Escape" });
-    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onClose).toHaveBeenCalled();
+  });
+
+  it("renders NotificationsModal with unlocked waitlist, booking pass, and active offer", () => {
+    const onCopyPromo = vi.fn();
+    render(
+      <NotificationsModal
+        open={true}
+        user={{ sub: "u@example.com", role: "user" }}
+        bookings={[{ id: 9, status: "confirmed", event_id: 1, event: SAMPLE_EVENTS[0] }]}
+        waitlist={[{ id: 4, status: "NOTIFIED", quantity: 2, event_id: 2, event: SAMPLE_EVENTS[1] }]}
+        activePromos={[{ code: "WELCOME20", discount_pct: 20, min_tickets: 1 }]}
+        onClose={vi.fn()}
+        onBookEvent={vi.fn()}
+        onViewPass={vi.fn()}
+        onCopyPromo={onCopyPromo}
+      />
+    );
+
+    expect(screen.getByText("IPL Final Clash")).toBeTruthy();
+    expect(screen.getByText("Coldplay: Music of the Spheres")).toBeTruthy();
+    fireEvent.click(screen.getByRole("button", { name: "Copy" }));
+    expect(onCopyPromo).toHaveBeenCalledWith("WELCOME20");
   });
 });

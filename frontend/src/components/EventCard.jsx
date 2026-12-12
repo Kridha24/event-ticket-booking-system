@@ -60,6 +60,8 @@ function EventCard({
   now,
   motionEnabled = true,
   waitlistStatus = null,
+  isSaved = false,
+  onToggleSave,
   onSelect,
   onJoinWaitlist,
   onAddSeats,
@@ -108,18 +110,38 @@ function EventCard({
           <div className="absolute inset-x-0 top-0 h-20 bg-linear-to-b from-[#080d1a]/75 to-transparent" />
           <div className="absolute inset-x-0 bottom-0 h-24 bg-linear-to-t from-[#080d1a]/95 via-[#080d1a]/50 to-transparent" />
 
-          {/* Top-left Status & Top-right Promoted */}
+          {/* Top-left Status & Top-right Promoted + Save */}
           <div className="absolute inset-x-2.5 top-2.5 flex items-center justify-between gap-1.5">
             <span
               className={`rounded-md border px-2 py-0.5 text-[10px] font-black tracking-wider uppercase shadow-xs ${topBadge.cls}`}
             >
               {topBadge.label}
             </span>
-            {isPromoted && (
-              <span className="rounded-md bg-lime-400 px-2 py-0.5 text-[10px] font-black tracking-wide text-[#080d1a] uppercase shadow-xs">
-                Promoted
-              </span>
-            )}
+            <div className="flex items-center gap-1.5">
+              {isPromoted && (
+                <span className="rounded-md bg-lime-400 px-2 py-0.5 text-[10px] font-black tracking-wide text-[#080d1a] uppercase shadow-xs">
+                  Promoted
+                </span>
+              )}
+              {onToggleSave && (
+                <button
+                  type="button"
+                  aria-label={isSaved ? `Remove ${event.name} from saved` : `Save ${event.name}`}
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    onToggleSave(event.id);
+                  }}
+                  className={`grid size-7 place-items-center rounded-full border text-xs transition backdrop-blur-md ${
+                    isSaved
+                      ? "border-rose-400 bg-rose-500 text-white"
+                      : "border-white/25 bg-[#080d1a]/75 text-white hover:border-lime-400"
+                  }`}
+                  title={isSaved ? "Saved" : "Save event"}
+                >
+                  {isSaved ? "♥" : "♡"}
+                </button>
+              )}
+            </div>
           </div>
 
           {/* Bottom-left Price & Bottom-right Seats Overlay */}

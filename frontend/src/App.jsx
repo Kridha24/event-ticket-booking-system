@@ -11,6 +11,7 @@ import EventDetailPage from "./components/EventDetailPage";
 import EventFormFields, { EMPTY_EVENT_FORM } from "./components/EventFormFields";
 import HeroCarouselBanner from "./components/HeroCarouselBanner";
 import HostAndPromoPage from "./components/HostAndPromoPage";
+import NotificationsModal from "./components/NotificationsModal";
 import SettingsPage from "./components/SettingsPage";
 import TopNavbar from "./components/TopNavbar";
 import Button from "./components/ui/Button";
@@ -44,6 +45,15 @@ export default function App() {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const [pendingIntent, setPendingIntent] = useState(null);
   const [offersOpen, setOffersOpen] = useState(false);
+  const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [settingsSection, setSettingsSection] = useState("appearance");
+  const [savedEventIds, setSavedEventIds] = useState(() => {
+    try {
+      return JSON.parse(localStorage.getItem("stagepass_saved_events") || "[]");
+    } catch {
+      return [];
+    }
+  });
   const [eventForm, setEventForm] = useState(EMPTY_EVENT_FORM);
   const [promoForm, setPromoForm] = useState({
     code: "",
@@ -111,10 +121,28 @@ export default function App() {
   );
 
   useEffect(() => {
-    if (!user && activeTab !== "discover" && activeTab !== "settings") {
+    if (!user && activeTab !== "discover" && activeTab !== "settings" && activeTab !== "waitlist") {
       setActiveTab("discover");
     }
   }, [user, activeTab]);
+
+  const toggleSaveEvent = useCallback(
+    (eventId) => {
+      setSavedEventIds((prev) => {
+        const exists = prev.includes(eventId);
+        const next = exists ? prev.filter((id) => id !== eventId) : [...prev, eventId];
+        localStorage.setItem("stagepass_saved_events", JSON.stringify(next));
+        showNotice("success", exists ? "Removed from saved events." : "Saved to Waitlist & Saved Events!");
+        return next;
+      });
+    },
+    [showNotice]
+  );
+
+  const savedEvents = useMemo(
+    () => events.filter((ev) => savedEventIds.includes(ev.id)),
+    [events, savedEventIds]
+  );
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", colorMode);
@@ -430,6 +458,8 @@ export default function App() {
                         now={now}
                         motionEnabled={motionEnabled}
                         waitlistStatus={wl?.status ?? null}
+                        isSaved={savedEventIds.includes(ev.id)}
+                        onToggleSave={toggleSaveEvent}
                         onSelect={setSelectedEvent}
                         onJoinWaitlist={handleJoinWaitlist}
                         onAddSeats={handleAddSeats}
@@ -605,6 +635,110 @@ export default function App() {
                 />
               )}
 
+              {activeTab === "waitlist" && (
+                <section>
+                  <SectionHeader
+                    title="Waitlist & Saved Events"
+                    subtitle="Track sold-out waitlist promotions and your bookmarked shows."
+                  />
+
+                  {waitlist.filter((w) => w.status !== "CONVERTED").length > 0 && (
+                    <div className="mb-8">
+                      <h2 className="font-display mb-3 text-lg font-extrabold text-white">
+                        Priority Waitlist
+                      </h2>
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {waitlist
+                          .filter((w) => w.status !== "CONVERTED")
+                          .map((w) => (
+                            <div
+                              key={w.id}
+                              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-ink-850/85 p-4"
+                            >
+                              <div>
+                                <div className="flex items-center gap-2">
+                                  <strong className="text-sm text-white">
+                                    {w.event?.name ?? `Event #${w.event_id}`}
+                                  </strong>
+                                  <span
+                                    className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${
+                                      w.status === "NOTIFIED"
+                                        ? "bg-emerald-500/20 text-emerald-300"
+                                        : "bg-amber-500/20 text-amber-300"
+                                    }`}
+                                  >
+                                    {w.status === "NOTIFIED" ? "Seats Unlocked!" : "Waiting"}
+                                  </span>
+                                </div>
+                                <span className="text-xs text-slate-400">
+                                  Requested {w.quantity} ticket(s)
+                                </span>
+                              </div>
+                              <div className="flex gap-2">
+                                {w.status === "NOTIFIED" && w.event && (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => {
+                                      setSelectedEvent(
+                                        events.find((ev) => ev.id === w.event_id) ?? w.event
+                                      );
+                                      setActiveTab("discover");
+                                    }}
+                                  >
+                                    Book Now
+                                  </Button>
+                                )}
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleLeaveWaitlist(w.event_id)}
+                                >
+                                  Leave
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                      </div>
+                    </div>
+                  )}
+
+                  <h2 className="font-display mb-3 text-lg font-extrabold text-white">
+                    Saved Events ({savedEvents.length})
+                  </h2>
+                  {savedEvents.length === 0 ? (
+                    <EmptyState
+                      title="No saved events yet"
+                      message="Tap the ♡ heart icon on any event card to bookmark it here."
+                    >
+                      <Button onClick={() => setActiveTab("discover")}>Explore Events</Button>
+                    </EmptyState>
+                  ) : (
+                    <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+                      {savedEvents.map((ev) => {
+                        const wl = waitlist.find((w) => w.event_id === ev.id);
+                        return (
+                          <EventCard
+                            key={ev.id}
+                            event={ev}
+                            user={user}
+                            now={now}
+                            motionEnabled={motionEnabled}
+                            waitlistStatus={wl?.status ?? null}
+                            isSaved={true}
+                            onToggleSave={toggleSaveEvent}
+                            onSelect={(item) => {
+                              setSelectedEvent(item);
+                              setActiveTab("discover");
+                            }}
+                            onJoinWaitlist={handleJoinWaitlist}
+                          />
+                        );
+                      })}
+                    </div>
+                  )}
+                </section>
+              )}
+
               {activeTab === "settings" && (
                 <SettingsPage
                   user={user}
@@ -619,6 +753,7 @@ export default function App() {
                   onLogout={handleLogout}
                   onSignIn={() => openAuth("login")}
                   onNotify={showNotice}
+                  initialSection={settingsSection}
                 />
               )}
             </div>
@@ -629,16 +764,46 @@ export default function App() {
         user={user}
         colorMode={colorMode}
         activeBookingsCount={activeBookingsCount}
+        savedCount={savedEvents.length}
         waitlist={waitlist}
         onClose={() => setDrawerOpen(false)}
         onOpenAuth={openAuth}
         onNavigate={(tab) => {
           setSelectedEvent(null);
           if (tab === "analytics") loadAdminData();
+          if (tab === "help") {
+            setSettingsSection("docs");
+            setActiveTab("settings");
+            return;
+          }
+          if (tab === "settings") {
+            setSettingsSection(user ? "profile" : "appearance");
+            setActiveTab("settings");
+            return;
+          }
           setActiveTab(tab);
         }}
+        onOpenNotifications={() => setNotificationsOpen(true)}
         onOpenOffers={() => setOffersOpen(true)}
         onLogout={handleLogout}
+      />
+
+      <NotificationsModal
+        open={notificationsOpen}
+        user={user}
+        bookings={bookings}
+        waitlist={waitlist}
+        activePromos={activePromos}
+        onClose={() => setNotificationsOpen(false)}
+        onBookEvent={(ev) => {
+          setSelectedEvent(events.find((item) => item.id === ev.id) ?? ev);
+          setActiveTab("discover");
+        }}
+        onViewPass={setSelectedPass}
+        onCopyPromo={(code) => {
+          navigator.clipboard?.writeText(code).catch(() => {});
+          showNotice("success", `Copied ${code}! Apply it at checkout.`);
+        }}
       />
 
       <AuthModal

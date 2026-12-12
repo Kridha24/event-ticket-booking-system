@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { THEME_PALETTES } from "./AuroraBackground";
 import Button from "./ui/Button";
 import { INPUT_CLASS, SelectField, TextField } from "./ui/Field";
@@ -16,7 +16,7 @@ const SECTIONS = [
 
 const API_ROWS = [
   ["POST /api/auth/register, /login", "Public (Rate Limited)", "JWT auth + bcrypt"],
-  ["GET /api/events, /api/events/search", "Authenticated", "Upcoming events & multi-filter search"],
+  ["GET /api/events, /api/events/search", "Public", "Upcoming events & multi-filter search"],
   ["POST /api/events/:id/book", "Authenticated", "Row-locked booking + Idempotency-Key + Promo"],
   ["GET /api/bookings/me", "Authenticated", "User bookings with event summary"],
   ["POST /api/bookings/:id/cancel", "Owner", "Restores seats & promo usage before start"],
@@ -56,8 +56,13 @@ export default function SettingsPage({
   onLogout,
   onSignIn,
   onNotify,
+  initialSection = "appearance",
 }) {
-  const [section, setSection] = useState("appearance");
+  const [section, setSection] = useState(initialSection);
+
+  useEffect(() => {
+    setSection(initialSection);
+  }, [initialSection]);
   const [editingProfile, setEditingProfile] = useState(false);
   const [profileName, setProfileName] = useState(user?.name || "");
   const [savingProfile, setSavingProfile] = useState(false);
