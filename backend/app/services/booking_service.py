@@ -123,6 +123,20 @@ def list_user_bookings(
     return query.all()
 
 
+def list_all_bookings(
+    db: Session,
+    limit: int = 50,
+    offset: int = 0,
+) -> list[Booking]:
+    return (
+        db.query(Booking)
+        .order_by(Booking.booked_at.desc())
+        .offset(offset)
+        .limit(limit)
+        .all()
+    )
+
+
 def cancel_user_booking(db: Session, current_user: User, booking_id: int) -> Booking:
     booking = db.query(Booking).filter(Booking.id == booking_id).first()
     if not booking:

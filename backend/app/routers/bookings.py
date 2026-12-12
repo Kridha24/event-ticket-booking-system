@@ -3,10 +3,20 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import User
 from app.schemas import BookingCreate, BookingResponse
-from app.security import get_current_user
+from app.security import get_current_user, require_admin
 from app.services import booking_service
 
 router = APIRouter(prefix="/api/bookings", tags=["Bookings"])
+
+
+@router.get("", response_model=list[BookingResponse])
+def list_all_bookings(
+    limit: int = Query(default=50, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    return booking_service.list_all_bookings(db, limit=limit, offset=offset)
 
 
 @router.post("", response_model=BookingResponse, status_code=status.HTTP_201_CREATED)
