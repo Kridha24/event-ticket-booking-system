@@ -1,6 +1,6 @@
 from datetime import datetime, timezone, timedelta
 from app.database import Base, SessionLocal, engine
-from app.models import Event, User
+from app.models import Event, PromoCode, User
 from app.security import hash_password
 
 Base.metadata.create_all(bind=engine)
@@ -52,8 +52,15 @@ def seed_data():
             if not db.query(Event).filter(Event.event_code == ev.event_code).first():
                 db.add(ev)
 
+        # The UI advertises WELCOME20, so make sure it exists after seeding.
+        if not db.query(PromoCode).filter(PromoCode.code == "WELCOME20").first():
+            db.add(PromoCode(code="WELCOME20", discount_pct=20.0, max_uses=100))
+
         db.commit()
-        print("Seeded admin user (admin@example.com / Admin123!) and sample events.")
+        print(
+            "Seeded admin user (admin@example.com / Admin123!), sample events "
+            "and promo code WELCOME20."
+        )
     finally:
         db.close()
 
