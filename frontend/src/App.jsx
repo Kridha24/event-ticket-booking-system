@@ -98,6 +98,8 @@ export default function App() {
 
   const {
     events,
+    eventsError,
+    eventsLoading,
     bookings,
     waitlist,
     allBookings,
@@ -482,7 +484,19 @@ export default function App() {
                 )}
               </section>
 
-              {events.length === 0 ? (
+              {eventsError ? (
+                <EmptyState
+                  title="Connecting to StagePass Server..."
+                  message={eventsError}
+                >
+                  <Button onClick={refreshAll}>Retry Connection</Button>
+                </EmptyState>
+              ) : eventsLoading && events.length === 0 ? (
+                <EmptyState
+                  title="Loading Live Events..."
+                  message="Fetching upcoming shows, cinema screenings, and tables."
+                />
+              ) : events.length === 0 ? (
                 <EmptyState
                   title="No matching events found"
                   message="Try clearing your search, city, or switching category filters."

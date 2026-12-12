@@ -14,7 +14,9 @@ services:
       - key: SECRET_KEY
         generateValue: true
       - key: ALLOWED_ORIGINS
-        value: https://stagepass.vercel.app
+        value: https://stagepass-ashen.vercel.app
+      - key: ALLOW_VERCEL_PREVIEWS
+        value: "true"
       - key: AUTO_SEED
         value: "true"
 

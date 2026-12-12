@@ -12,7 +12,14 @@ async function request(path, options = {}) {
     ...options.headers,
   };
 
-  const res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  let res;
+  try {
+    res = await fetch(`${API_BASE}${path}`, { ...options, headers });
+  } catch {
+    throw new Error(
+      "Unable to reach StagePass API. If hosted on Render free tier, the server may be waking up—please retry in a few seconds."
+    );
+  }
   if (res.status === 204) return null;
 
   const data = await res.json().catch(() => ({}));
@@ -47,7 +54,7 @@ export const api = {
     return request(qs ? `/api/events/search?${qs}` : "/api/events");
   },
   getAnalytics: () => request("/api/events/analytics"),
-  getHealth: () => request("/health"),
+  getHealth: () => request("/api/health"),
   getAllBookings: () => request("/api/bookings"),
   getUsers: () => request("/api/auth/users"),
   createEvent: (payload) =>

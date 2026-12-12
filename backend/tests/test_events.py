@@ -152,3 +152,21 @@ def test_admin_can_delete_event(client):
     event_id = create_res.json()["id"]
     del_res = client.delete(f"/api/events/{event_id}", headers=headers)
     assert del_res.status_code == 204
+
+
+def test_cors_preflight_allows_vercel_production_and_preview_origins(client):
+    for origin in ("https://stagepass-ashen.vercel.app", "https://stagepass-git-main.vercel.app"):
+        res = client.options(
+            "/api/events",
+            headers={
+                "Origin": origin,
+                "Access-Control-Request-Method": "GET",
+                "Access-Control-Request-Headers": "authorization,content-type",
+            },
+        )
+        assert res.status_code == 200
+        assert res.headers.get("access-control-allow-origin") == origin
+
+    health_res = client.get("/api/health")
+    assert health_res.status_code == 200
+    assert health_res.json()["status"] == "ok"

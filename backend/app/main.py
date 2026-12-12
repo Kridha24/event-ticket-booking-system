@@ -42,15 +42,6 @@ async def lifespan(_app: FastAPI):
 
 app = FastAPI(title="Event Ticket Booking System", lifespan=lifespan)
 
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=settings.cors_origins_list,
-    allow_origin_regex=r"https://.*\.vercel\.app" if settings.allow_vercel_previews else None,
-    allow_credentials=True,
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
 
 @app.middleware("http")
 async def request_context_middleware(request: Request, call_next):
@@ -68,6 +59,18 @@ async def request_context_middleware(request: Request, call_next):
         elapsed_ms,
     )
     return response
+
+
+# Register CORSMiddleware last so it is the outermost middleware and handles OPTIONS preflight first
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.cors_origins_list,
+    allow_origin_regex=r"https://.*\.vercel\.app" if settings.allow_vercel_previews else None,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+    max_age=600,
+)
 
 
 app.include_router(auth.router)

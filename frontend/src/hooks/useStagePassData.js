@@ -8,6 +8,8 @@ import { EMPTY_FILTERS, hasActiveFilters, toSearchParams } from "../lib/filters"
  */
 export function useStagePassData(token, user, showNotice) {
   const [events, setEvents] = useState([]);
+  const [eventsError, setEventsError] = useState("");
+  const [eventsLoading, setEventsLoading] = useState(true);
   const [bookings, setBookings] = useState([]);
   const [waitlist, setWaitlist] = useState([]);
   const [allBookings, setAllBookings] = useState([]);
@@ -19,13 +21,18 @@ export function useStagePassData(token, user, showNotice) {
   const [filters, setFilters] = useState(EMPTY_FILTERS);
 
   const loadEvents = useCallback(async () => {
+    setEventsLoading(true);
     try {
       const data = hasActiveFilters(filters)
         ? await api.searchEvents(toSearchParams(filters))
         : await api.getEvents();
       setEvents(data);
+      setEventsError("");
     } catch (err) {
+      setEventsError(err.message || "Failed to load events.");
       showNotice("error", err.message);
+    } finally {
+      setEventsLoading(false);
     }
   }, [filters, showNotice]);
 
@@ -112,6 +119,8 @@ export function useStagePassData(token, user, showNotice) {
 
   return {
     events,
+    eventsError,
+    eventsLoading,
     bookings,
     waitlist,
     allBookings,
