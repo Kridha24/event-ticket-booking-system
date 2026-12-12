@@ -114,3 +114,18 @@ body { margin: 0; font-family: Inter, -apple-system, sans-serif; background: #09
 .ticket-specs { display: flex; gap: 24px; margin-top: 12px; font-size: 13px; }
 .ticket-specs span { display: block; color: #94a3b8; font-size: 11px; }
 .empty-state { text-align: center; padding: 56px 24px; background: rgba(17,24,39,0.6); border: 1px dashed rgba(255,255,255,0.15); border-radius: 16px; }
+.auth-page { position: relative; min-height: calc(100vh - 64px); display: grid; grid-template-columns: 1.15fr 0.85fr; align-items: center; gap: 36px; padding: 48px 64px; background-image: linear-gradient(95deg, rgba(6,10,22,0.82) 0%, rgba(10,15,32,0.45) 55%, rgba(6,10,22,0.72) 100%), url('/auth-stadium.png'); background-size: cover; background-position: center; animation: fadeSlideUp 0.35s ease; }
+@media (max-width: 920px) { .auth-page { grid-template-columns: 1fr; padding: 32px 20px; } }
+.auth-showcase { position: relative; background: transparent; border: none; padding: 0; display: flex; flex-direction: column; justify-content: center; gap: 18px; text-align: left; }
+.orb { display: none; }
+.showcase-badge { background: rgba(15,23,42,0.65); backdrop-filter: blur(10px); border: 1px solid rgba(255,255,255,0.22); color: #e2e8f0; letter-spacing: 0.06em; }
+.auth-showcase h1 { font-size: 44px; font-weight: 800; line-height: 1.12; margin: 4px 0; color: #ffffff; text-shadow: 0 6px 28px rgba(0,0,0,0.65); max-width: 560px; }
+.auth-showcase p { color: #e2e8f0; font-size: 15px; max-width: 480px; margin: 0; text-shadow: 0 2px 12px rgba(0,0,0,0.7); }
+.feature-pills { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 8px; }
+.feature-item { background: rgba(15,23,42,0.68); backdrop-filter: blur(12px); border: 1px solid rgba(255,255,255,0.18); padding: 8px 14px; border-radius: 999px; font-size: 12px; font-weight: 600; color: #f8fafc; box-shadow: 0 6px 20px rgba(0,0,0,0.35); }
+.auth-form-side { background: transparent; padding: 0; display: flex; justify-content: flex-end; }
+.auth-box { width: 100%; max-width: 420px; background: rgba(20,26,46,0.62); backdrop-filter: blur(22px); -webkit-backdrop-filter: blur(22px); border: 1px solid rgba(255,255,255,0.2); padding: 28px; border-radius: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.65), inset 0 1px 0 rgba(255,255,255,0.18); text-align: left; }
+.auth-segmented { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.12); }
+.auth-seg-btn.active { background: rgba(255,255,255,0.18); color: #fff; box-shadow: 0 4px 14px rgba(0,0,0,0.25); }
+.field input { background: rgba(255,255,255,0.08); border: 1px solid rgba(255,255,255,0.18); }
+.demo-card { background: rgba(255,255,255,0.06); border: 1px solid rgba(255,255,255,0.14); }
