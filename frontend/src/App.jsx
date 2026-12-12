@@ -5,6 +5,7 @@ import AuthPage from "./components/AuthPage";
 import BookingCard from "./components/BookingCard";
 import ETicketModal from "./components/ETicketModal";
 import EventCard from "./components/EventCard";
+import EventDetailPage from "./components/EventDetailPage";
 import EventFilters from "./components/EventFilters";
 import EventFormFields, { EMPTY_EVENT_FORM } from "./components/EventFormFields";
 import SettingsPage from "./components/SettingsPage";
@@ -45,6 +46,7 @@ export default function App() {
   const [loading, setLoading] = useState(false);
 
   const [editingEvent, setEditingEvent] = useState(null);
+  const [selectedEvent, setSelectedEvent] = useState(null);
   const [selectedPass, setSelectedPass] = useState(null);
   const [eventForm, setEventForm] = useState(EMPTY_EVENT_FORM);
   const [promoForm, setPromoForm] = useState({ code: "", discount_pct: "20", max_uses: "25" });
@@ -265,6 +267,19 @@ export default function App() {
     }
   };
 
+  const handleUpdateProfile = async (name) => {
+    try {
+      const res = await api.updateProfile({ name });
+      localStorage.setItem(TOKEN_KEY, res.access_token);
+      setToken(res.access_token);
+      showNotice("success", "Profile updated!");
+      return true;
+    } catch (err) {
+      showNotice("error", err.message);
+      return false;
+    }
+  };
+
   const handleBook = async (event, qty, promo) => {
     if (!user) {
       openAuthPage("signup");
@@ -277,7 +292,9 @@ export default function App() {
         ...(promo ? { promo_code: promo } : {}),
       });
       await Promise.all([loadEvents(), loadBookings(), loadAdminData()]);
-      showNotice("success", `Confirmed ${qty} ticket(s)! View in My Bookings.`);
+      setSelectedEvent(null);
+      setActiveTab("tickets");
+      showNotice("success", `Confirmed ${qty} ticket(s)! View your pass in My Bookings.`);
       return true;
     } catch (err) {
       showNotice("error", err.message);
@@ -315,6 +332,7 @@ export default function App() {
             user={user}
             activeTab={activeTab}
             onNavigate={(tab) => {
+              setSelectedEvent(null);
               if (tab === "analytics") loadAdminData();
               setActiveTab(tab);
             }}
@@ -324,46 +342,31 @@ export default function App() {
             onLogout={handleLogout}
           />
 
-          <main className="min-w-0 flex-1 animate-fade-up px-4 pt-7 pb-20 sm:px-8">
-            <div className="mx-auto max-w-6xl">
-              {activeTab === "discover" && (
-                <>
-                  {user && (
-                    <WelcomeBanner
-                      user={user}
-                      eventCount={events.length}
-                      bookingCount={activeBookingsCount}
-                    />
-                  )}
+          <main className="min-w-0 flex-1 px-4 pt-7 pb-20 sm:px-8">
+            <div key={`${activeTab}-${selectedEvent?.id ?? "list"}`} className="mx-auto max-w-6xl animate-panel-in">
+              {activeTab === "discover" && selectedEvent && (
+                <EventDetailPage
+                  event={events.find((e) => e.id === selectedEvent.id) ?? selectedEvent}
+                  user={user}
+                  now={now}
+                  onBack={() => setSelectedEvent(null)}
+                  onBook={handleBook}
+                />
+              )}
 
-                  <section className="mb-7 flex flex-col items-center gap-4 text-center">
-                    {!user && (
-                      <div>
-                        <h1 className="mb-2 bg-linear-to-r from-white from-25% via-fuchsia-400 via-65% to-sky-400 bg-clip-text text-3xl font-extrabold tracking-tight text-transparent sm:text-[42px]">
-                          Live experiences, instant seats.
-                        </h1>
-                        <p className="mx-auto max-w-xl text-[15px] text-slate-300">
-                          Browse concerts, tech summits, and live shows with real-time seat inventory.
-                          Try promo code <code className="text-purple-300">WELCOME20</code> at checkout.
-                        </p>
-                      </div>
-                    )}
-                    {user && <EventFilters filters={filters} onChange={setFilters} />}
+              {activeTab === "discover" && !selectedEvent && (
+                <>
+                  <WelcomeBanner
+                    user={user}
+                    eventCount={events.length}
+                    bookingCount={activeBookingsCount}
+                  />
+
+                  <section className="mb-4 flex flex-col items-center gap-4 text-center">
+                    <EventFilters filters={filters} onChange={setFilters} />
                   </section>
 
-                  {!user ? (
-                    <EmptyState
-                      title="Sign in to browse upcoming events"
-                      message="Create a free account or sign in to view live seat availability, search events, and book tickets."
-                    >
-                      <div className="flex justify-center gap-3">
-                        <Button variant="ghost" onClick={() => openAuthPage("login")}>
-                          Sign in
-                        </Button>
-                        <Button onClick={() => openAuthPage("signup")}>Get Started</Button>
-                      </div>
-                    </EmptyState>
-                  ) : events.length === 0 ? (
+                  {events.length === 0 ? (
                     <EmptyState
                       title="No matching events found"
                       message="Try clearing your search or switching category filters."
@@ -376,7 +379,7 @@ export default function App() {
                           event={ev}
                           user={user}
                           now={now}
-                          onBook={handleBook}
+                          onSelect={setSelectedEvent}
                           onAddSeats={handleAddSeats}
                           onEdit={(item) =>
                             setEditingEvent({ ...item, date_time: toDatetimeLocal(item.date_time) })
@@ -597,6 +600,7 @@ export default function App() {
                   onThemeChange={handleThemeChange}
                   motionEnabled={motionEnabled}
                   onMotionChange={handleMotionChange}
+                  onUpdateProfile={handleUpdateProfile}
                   onLogout={handleLogout}
                   onSignIn={() => openAuthPage("login")}
                   onNotify={showNotice}

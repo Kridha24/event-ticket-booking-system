@@ -50,11 +50,15 @@ export default function SettingsPage({
   onThemeChange,
   motionEnabled,
   onMotionChange,
+  onUpdateProfile,
   onLogout,
   onSignIn,
   onNotify,
 }) {
   const [section, setSection] = useState("appearance");
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileName, setProfileName] = useState(user?.name || "");
+  const [savingProfile, setSavingProfile] = useState(false);
   const [fbForm, setFbForm] = useState({ category: "UI / UX", rating: "5", message: "" });
   const [feedbackList, setFeedbackList] = useState(() => {
     try {
@@ -65,6 +69,18 @@ export default function SettingsPage({
   });
 
   const displayName = user?.name || user?.sub?.split("@")[0] || "Guest";
+
+  const handleProfileSave = async (e) => {
+    e.preventDefault();
+    if (!profileName.trim() || !onUpdateProfile) return;
+    setSavingProfile(true);
+    try {
+      const ok = await onUpdateProfile(profileName.trim());
+      if (ok) setEditingProfile(false);
+    } finally {
+      setSavingProfile(false);
+    }
+  };
 
   const handleFeedbackSubmit = (e) => {
     e.preventDefault();
@@ -85,15 +101,15 @@ export default function SettingsPage({
   };
 
   return (
-    <section className="mx-auto max-w-5xl text-left">
+    <section className="max-w-6xl text-left">
       <SectionHeader
         title="Settings & Documentation"
-        subtitle="Customize appearance, inspect your profile, explore system docs, and share feedback."
+        subtitle="Customize appearance, edit your profile, explore system docs, and share feedback."
       />
 
-      <div className="flex flex-col gap-6 md:flex-row md:items-start">
-        {/* LEFT SETTINGS MENU */}
-        <aside className="flex shrink-0 flex-row gap-2 overflow-x-auto rounded-2xl border border-white/10 bg-ink-850/75 p-2.5 backdrop-blur-md md:w-56 md:flex-col">
+      <div className="flex flex-col gap-4 md:flex-row md:items-start">
+        {/* LEFT SETTINGS MENU (flush near sidebar) */}
+        <aside className="flex shrink-0 flex-row gap-1.5 overflow-x-auto rounded-2xl border border-white/10 bg-ink-850/75 p-2 backdrop-blur-md md:w-52 md:flex-col">
           {SECTIONS.map((item) => {
             const active = section === item.id;
             return (
@@ -101,7 +117,7 @@ export default function SettingsPage({
                 key={item.id}
                 type="button"
                 onClick={() => setSection(item.id)}
-                className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-xs font-bold whitespace-nowrap transition-all duration-200 ${
+                className={`flex items-center gap-2.5 rounded-xl px-3 py-2.5 text-left text-xs font-bold whitespace-nowrap transition-all duration-200 ${
                   active
                     ? `bg-linear-to-r ${item.tone} text-white shadow-lg`
                     : "text-slate-300 hover:translate-x-0.5 hover:bg-white/5 hover:text-white"
@@ -117,7 +133,7 @@ export default function SettingsPage({
         </aside>
 
         {/* RIGHT SETTINGS CONTENT */}
-        <div className="min-w-0 flex-1">
+        <div key={section} className="min-w-0 flex-1 animate-panel-in">
 
       {section === "appearance" && (
         <Panel className="flex flex-col gap-6 animate-fade-up">
@@ -189,10 +205,40 @@ export default function SettingsPage({
                     <p className="text-sm text-slate-400">{user.sub}</p>
                   </div>
                 </div>
-                <span className="rounded-full border border-purple-400/40 bg-purple-500/15 px-3 py-1 text-xs font-extrabold text-purple-300 uppercase">
-                  {user.role}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span className="rounded-full border border-purple-400/40 bg-purple-500/15 px-3 py-1 text-xs font-extrabold text-purple-300 uppercase">
+                    {user.role}
+                  </span>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      setProfileName(user.name || displayName);
+                      setEditingProfile((v) => !v);
+                    }}
+                  >
+                    {editingProfile ? "Cancel Edit" : "Edit Profile"}
+                  </Button>
+                </div>
               </div>
+
+              {editingProfile && (
+                <form
+                  onSubmit={handleProfileSave}
+                  className="flex flex-col gap-3 rounded-2xl border border-cyan-400/30 bg-white/5 p-4 animate-fade-up sm:flex-row sm:items-end"
+                >
+                  <TextField
+                    label="Display Name"
+                    className="flex-1"
+                    required
+                    value={profileName}
+                    onChange={(e) => setProfileName(e.target.value)}
+                  />
+                  <Button type="submit" disabled={savingProfile}>
+                    {savingProfile ? "Saving..." : "Save Changes"}
+                  </Button>
+                </form>
+              )}
 
               <div className="grid gap-3 border-t border-white/10 pt-4 sm:grid-cols-3">
                 <div className="rounded-xl border border-white/10 bg-white/5 p-3">

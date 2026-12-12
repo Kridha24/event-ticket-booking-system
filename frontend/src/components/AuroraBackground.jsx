@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef } from "react";
 
 export const THEME_PALETTES = {
   aurora: {
@@ -36,22 +36,45 @@ export const THEME_PALETTES = {
 };
 
 /**
- * Scroll-reactive, colorful multi-layer aurora backdrop.
- * Translates and rotates background orbs smoothly as the user scrolls.
+ * High-FPS scroll-reactive aurora backdrop.
+ * Mutates GPU-composited `transform: translate3d(...)` via refs so scrolling
+ * causes zero React re-renders.
  */
 export default function AuroraBackground({ theme = "aurora", motionEnabled = true }) {
-  const [scrollY, setScrollY] = useState(0);
+  const orb1Ref = useRef(null);
+  const orb2Ref = useRef(null);
+  const orb3Ref = useRef(null);
+  const orb4Ref = useRef(null);
   const palette = THEME_PALETTES[theme] ?? THEME_PALETTES.aurora;
 
   useEffect(() => {
-    if (!motionEnabled) {
-      setScrollY(0);
-      return;
-    }
+    const applyTransforms = (scrollY) => {
+      const y1 = motionEnabled ? scrollY * 0.14 : 0;
+      const y2 = motionEnabled ? scrollY * -0.11 : 0;
+      const y3 = motionEnabled ? scrollY * 0.08 : 0;
+      const rot = motionEnabled ? (scrollY * 0.025) % 360 : 0;
+
+      if (orb1Ref.current) {
+        orb1Ref.current.style.transform = `translate3d(${Math.sin(scrollY * 0.003) * 35}px, ${y1}px, 0) rotate(${rot}deg)`;
+      }
+      if (orb2Ref.current) {
+        orb2Ref.current.style.transform = `translate3d(${Math.cos(scrollY * 0.003) * -30}px, ${y2}px, 0)`;
+      }
+      if (orb3Ref.current) {
+        orb3Ref.current.style.transform = `translate3d(${Math.sin(scrollY * 0.0025) * 45}px, ${y3}px, 0)`;
+      }
+      if (orb4Ref.current) {
+        orb4Ref.current.style.transform = `translate3d(${Math.cos(scrollY * 0.002) * 30}px, ${-y1 * 0.5}px, 0)`;
+      }
+    };
+
+    applyTransforms(motionEnabled ? window.scrollY || 0 : 0);
+    if (!motionEnabled) return undefined;
+
     let raf = 0;
     const onScroll = () => {
       cancelAnimationFrame(raf);
-      raf = requestAnimationFrame(() => setScrollY(window.scrollY || 0));
+      raf = requestAnimationFrame(() => applyTransforms(window.scrollY || 0));
     };
     window.addEventListener("scroll", onScroll, { passive: true });
     return () => {
@@ -60,45 +83,27 @@ export default function AuroraBackground({ theme = "aurora", motionEnabled = tru
     };
   }, [motionEnabled]);
 
-  const drift1 = motionEnabled ? scrollY * 0.14 : 0;
-  const drift2 = motionEnabled ? scrollY * -0.11 : 0;
-  const drift3 = motionEnabled ? scrollY * 0.08 : 0;
-  const rot = motionEnabled ? (scrollY * 0.025) % 360 : 0;
-
   return (
     <div
       aria-hidden="true"
       className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-ink-950"
     >
-      {/* Top-left primary orb */}
       <div
-        className={`absolute -top-32 -left-28 h-[480px] w-[480px] rounded-full blur-[120px] transition-colors duration-700 ${palette.orb1} ${motionEnabled ? "animate-float-slow" : ""}`}
-        style={{
-          transform: `translate3d(${Math.sin(scrollY * 0.003) * 35}px, ${drift1}px, 0) rotate(${rot}deg)`,
-        }}
+        ref={orb1Ref}
+        className={`absolute -top-32 -left-28 h-[480px] w-[480px] rounded-full blur-[120px] will-change-transform transition-colors duration-700 ${palette.orb1} ${motionEnabled ? "animate-float-slow" : ""}`}
       />
-      {/* Top-right secondary orb */}
       <div
-        className={`absolute top-12 -right-24 h-[440px] w-[440px] rounded-full blur-[120px] transition-colors duration-700 ${palette.orb2}`}
-        style={{
-          transform: `translate3d(${Math.cos(scrollY * 0.003) * -30}px, ${drift2}px, 0)`,
-        }}
+        ref={orb2Ref}
+        className={`absolute top-12 -right-24 h-[440px] w-[440px] rounded-full blur-[120px] will-change-transform transition-colors duration-700 ${palette.orb2}`}
       />
-      {/* Mid-page cyan/teal glow */}
       <div
-        className={`absolute top-[45%] left-[25%] h-[380px] w-[380px] rounded-full blur-[130px] transition-colors duration-700 ${palette.orb3}`}
-        style={{
-          transform: `translate3d(${Math.sin(scrollY * 0.0025) * 45}px, ${drift3}px, 0)`,
-        }}
+        ref={orb3Ref}
+        className={`absolute top-[45%] left-[25%] h-[380px] w-[380px] rounded-full blur-[130px] will-change-transform transition-colors duration-700 ${palette.orb3}`}
       />
-      {/* Bottom-right accent glow */}
       <div
-        className={`absolute -bottom-32 right-[15%] h-[420px] w-[420px] rounded-full blur-[130px] transition-colors duration-700 ${palette.orb4}`}
-        style={{
-          transform: `translate3d(${Math.cos(scrollY * 0.002) * 30}px, ${-drift1 * 0.5}px, 0)`,
-        }}
+        ref={orb4Ref}
+        className={`absolute -bottom-32 right-[15%] h-[420px] w-[420px] rounded-full blur-[130px] will-change-transform transition-colors duration-700 ${palette.orb4}`}
       />
-      {/* Subtle dot-grid texture for depth */}
       <div className="absolute inset-0 bg-[radial-gradient(rgb(255_255_255/0.04)_1px,transparent_1px)] [background-size:28px_28px] opacity-60" />
     </div>
   );

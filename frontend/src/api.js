@@ -28,6 +28,8 @@ export const api = {
     request("/api/auth/register", { method: "POST", body: JSON.stringify(payload) }),
   login: (payload) =>
     request("/api/auth/login", { method: "POST", body: JSON.stringify(payload) }),
+  updateProfile: (payload) =>
+    request("/api/auth/me", { method: "PUT", body: JSON.stringify(payload) }),
   getEvents: () => request("/api/events"),
   searchEvents: (params = {}) => {
     const query = new URLSearchParams();

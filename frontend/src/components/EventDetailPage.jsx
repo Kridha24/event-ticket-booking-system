@@ -1,0 +1,247 @@
+import { useState } from "react";
+import { getEventBannerImage } from "../lib/eventArtwork";
+import { getEventStatus } from "../lib/events";
+import { formatEventDate, formatINR } from "../lib/format";
+import Button from "./ui/Button";
+import { INPUT_CLASS } from "./ui/Field";
+import { Panel } from "./ui/Layout";
+
+const OFFERS = [
+  {
+    code: "WELCOME20",
+    title: "20% Instant Welcome Discount",
+    desc: "Valid on all upcoming live shows & summits",
+    pct: 20,
+    badge: "POPULAR",
+  },
+];
+
+/**
+ * Full-page Event Details & Checkout view opened when a user clicks an event card.
+ * Displays complete event info, attendee profile details, available offers/discounts,
+ * live price breakdown, quantity selector, and booking confirmation.
+ */
+export default function EventDetailPage({ event, user, now, onBack, onBook }) {
+  const status = getEventStatus(event, now);
+  const [qty, setQty] = useState(1);
+  const [promo, setPromo] = useState("");
+  const [submitting, setSubmitting] = useState(false);
+
+  const maxQty = Math.max(1, event.seats_available);
+  const clampQty = (v) => Math.min(maxQty, Math.max(1, Math.floor(Number(v) || 1)));
+  const bannerImg = getEventBannerImage(event.category);
+  const displayName = user?.name || user?.sub?.split("@")[0] || "Attendee";
+
+  const matchedOffer = OFFERS.find((o) => o.code === promo.trim().toUpperCase());
+  const subtotal = event.ticket_price * qty;
+  const estDiscount = matchedOffer ? Math.round((subtotal * matchedOffer.pct) / 100) : 0;
+  const estTotal = Math.max(0, subtotal - estDiscount);
+
+  const handleConfirm = async () => {
+    setSubmitting(true);
+    try {
+      await onBook(event, qty, promo.trim());
+    } finally {
+      setSubmitting(false);
+    }
+  };
+
+  return (
+    <section className="animate-panel-in text-left">
+      <Button variant="ghost" size="sm" className="mb-5" onClick={onBack}>
+        ← Back to Events
+      </Button>
+
+      {/* Hero Artwork Banner */}
+      <div className="relative mb-6 overflow-hidden rounded-3xl border border-white/15 bg-ink-850 shadow-2xl">
+        <div className="relative h-56 sm:h-64">
+          <img src={bannerImg} alt={event.name} className="h-full w-full object-cover" />
+          <div className="absolute inset-0 bg-linear-to-t from-ink-950 via-ink-950/60 to-transparent" />
+          <div className="absolute inset-x-6 bottom-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+            <div>
+              <div className="mb-2 flex flex-wrap items-center gap-2">
+                <span className="rounded-full border border-white/20 bg-white/10 px-3 py-1 text-xs font-extrabold text-white backdrop-blur-md">
+                  {event.category}
+                </span>
+                <span className="rounded-full border border-purple-400/40 bg-purple-500/20 px-3 py-1 text-xs font-extrabold text-purple-200 backdrop-blur-md">
+                  {event.event_code}
+                </span>
+              </div>
+              <h1 className="font-display text-2xl font-black text-white sm:text-4xl">
+                {event.name}
+              </h1>
+              <p className="mt-1 text-sm text-slate-200">
+                {event.venue} · {formatEventDate(event.date_time)}
+              </p>
+            </div>
+            <div className="rounded-2xl border border-white/15 bg-ink-950/80 px-4 py-2.5 backdrop-blur-md">
+              <span className="block text-[11px] text-slate-400">Seats Available</span>
+              <strong className="font-display text-lg font-extrabold text-emerald-400">
+                {status.isSoldOut ? "Sold Out" : `${event.seats_available} left`}
+              </strong>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* 2-Column Details + Checkout */}
+      <div className="grid gap-6 lg:grid-cols-[1.2fr_0.8fr]">
+        <div className="flex flex-col gap-5">
+          {/* Attendee / User Details */}
+          <Panel>
+            <h2 className="font-display mb-1 text-lg font-bold text-white">Attendee Details</h2>
+            <p className="mb-4 text-xs text-slate-400">
+              Your digital QR e-ticket will be issued to this StagePass account.
+            </p>
+            <div className="grid gap-3 sm:grid-cols-3">
+              <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                <span className="text-[11px] text-slate-400">Full Name</span>
+                <div className="truncate text-sm font-bold text-white">{displayName}</div>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                <span className="text-[11px] text-slate-400">Email</span>
+                <div className="truncate text-sm font-bold text-white">{user?.sub}</div>
+              </div>
+              <div className="rounded-xl border border-white/10 bg-white/5 p-3">
+                <span className="text-[11px] text-slate-400">Account Role</span>
+                <div className="text-sm font-bold text-purple-300 uppercase">{user?.role}</div>
+              </div>
+            </div>
+          </Panel>
+
+          {/* Offers & Discounts */}
+          <Panel>
+            <h2 className="font-display mb-1 text-lg font-bold text-white">
+              Available Offers &amp; Promo Codes
+            </h2>
+            <p className="mb-4 text-xs text-slate-400">
+              Tap an offer to apply it automatically, or enter a custom code below.
+            </p>
+            <div className="flex flex-col gap-3">
+              {OFFERS.map((offer) => {
+                const applied = promo.trim().toUpperCase() === offer.code;
+                return (
+                  <div
+                    key={offer.code}
+                    className={`flex flex-wrap items-center justify-between gap-3 rounded-2xl border p-3.5 transition ${
+                      applied
+                        ? "border-emerald-400/50 bg-emerald-500/10"
+                        : "border-white/10 bg-white/5"
+                    }`}
+                  >
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <code className="rounded bg-amber-400/15 px-2 py-0.5 font-mono text-xs font-extrabold text-amber-300">
+                          {offer.code}
+                        </code>
+                        <span className="rounded-full bg-fuchsia-500/20 px-2 py-0.5 text-[10px] font-bold text-fuchsia-300">
+                          {offer.badge}
+                        </span>
+                      </div>
+                      <div className="mt-1 text-sm font-bold text-white">{offer.title}</div>
+                      <div className="text-xs text-slate-400">{offer.desc}</div>
+                    </div>
+                    <Button
+                      variant={applied ? "ghost" : "primary"}
+                      size="sm"
+                      onClick={() => setPromo(applied ? "" : offer.code)}
+                    >
+                      {applied ? "Applied ✓" : `Apply ${offer.code}`}
+                    </Button>
+                  </div>
+                );
+              })}
+
+              <div className="mt-1">
+                <input
+                  type="text"
+                  placeholder="Or enter promo code (e.g. WELCOME20)"
+                  aria-label="Promo code"
+                  value={promo}
+                  onChange={(e) => setPromo(e.target.value.toUpperCase())}
+                  className={INPUT_CLASS}
+                />
+              </div>
+            </div>
+          </Panel>
+        </div>
+
+        {/* Right: Order Summary & Confirm */}
+        <Panel className="h-fit lg:sticky lg:top-6">
+          <h2 className="font-display mb-4 text-xl font-extrabold text-white">Order Summary</h2>
+
+          <div className="mb-4 flex items-center justify-between rounded-2xl border border-white/10 bg-white/5 p-3.5">
+            <div>
+              <span className="block text-xs text-slate-400">Select Tickets</span>
+              <strong className="text-sm text-white">{formatINR(event.ticket_price)} / ticket</strong>
+            </div>
+            <div className="inline-flex items-center rounded-xl border border-white/15 bg-ink-950/60">
+              <button
+                type="button"
+                aria-label="Decrease tickets"
+                disabled={!status.canBook || qty <= 1}
+                onClick={() => setQty(qty - 1)}
+                className="h-9 w-8 font-bold text-white disabled:opacity-40"
+              >
+                −
+              </button>
+              <input
+                type="number"
+                min="1"
+                max={maxQty}
+                aria-label={`Tickets for ${event.name}`}
+                disabled={!status.canBook}
+                value={qty}
+                onChange={(e) => setQty(clampQty(e.target.value))}
+                className="w-11 [appearance:textfield] bg-transparent text-center text-sm font-bold text-white outline-none disabled:opacity-40 [&::-webkit-inner-spin-button]:appearance-none"
+              />
+              <button
+                type="button"
+                aria-label="Increase tickets"
+                disabled={!status.canBook || qty >= maxQty}
+                onClick={() => setQty(qty + 1)}
+                className="h-9 w-8 font-bold text-white disabled:opacity-40"
+              >
+                +
+              </button>
+            </div>
+          </div>
+
+          <div className="mb-5 flex flex-col gap-2.5 border-y border-white/10 py-4 text-sm">
+            <div className="flex justify-between text-slate-300">
+              <span>Subtotal ({qty} × {formatINR(event.ticket_price)})</span>
+              <span>{formatINR(subtotal)}</span>
+            </div>
+            {estDiscount > 0 && (
+              <div className="flex justify-between font-semibold text-emerald-400">
+                <span>Promo ({promo.trim()})</span>
+                <span>−{formatINR(estDiscount)}</span>
+              </div>
+            )}
+            <div className="flex justify-between text-base font-extrabold text-white">
+              <span>Total Payable</span>
+              <span className="font-display text-xl">{formatINR(estTotal)}</span>
+            </div>
+          </div>
+
+          <Button
+            size="lg"
+            disabled={!status.canBook || submitting}
+            onClick={handleConfirm}
+          >
+            {submitting
+              ? "Confirming Seats..."
+              : status.isStarted
+                ? "Event Started"
+                : status.isSoldOut
+                  ? "Sold Out"
+                  : `Confirm & Book · ${formatINR(estTotal)}`}
+          </Button>
+          <p className="mt-3 text-center text-[11px] text-slate-400">
+            Protected by PostgreSQL row locks &amp; idempotent retry keys.
+          </p>
+        </Panel>
+      </div>
+    </section>
+  );
+}

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import SettingsPage from "../components/SettingsPage";
 import Sidebar from "../components/Sidebar";
@@ -34,8 +34,9 @@ describe("Sidebar, WelcomeBanner, and SettingsPage", () => {
     expect(onNavigate).toHaveBeenCalledWith("settings");
   });
 
-  it("switches Settings sections (Appearance, Documentation, About & GitHub, Feedback)", () => {
+  it("switches Settings sections (Appearance, Profile edit, Documentation, About & GitHub, Feedback)", async () => {
     const onThemeChange = vi.fn();
+    const onUpdateProfile = vi.fn().mockResolvedValue(true);
     const onNotify = vi.fn();
     render(
       <SettingsPage
@@ -45,6 +46,7 @@ describe("Sidebar, WelcomeBanner, and SettingsPage", () => {
         onThemeChange={onThemeChange}
         motionEnabled={true}
         onMotionChange={vi.fn()}
+        onUpdateProfile={onUpdateProfile}
         onLogout={vi.fn()}
         onSignIn={vi.fn()}
         onNotify={onNotify}
@@ -53,6 +55,16 @@ describe("Sidebar, WelcomeBanner, and SettingsPage", () => {
 
     fireEvent.click(screen.getByText("Cyber Ocean"));
     expect(onThemeChange).toHaveBeenCalledWith("ocean");
+
+    fireEvent.click(screen.getByText("Profile"));
+    fireEvent.click(screen.getByRole("button", { name: "Edit Profile" }));
+    fireEvent.change(screen.getByLabelText("Display Name"), {
+      target: { value: "Mihir Shekhar" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save Changes" }));
+    await waitFor(() => {
+      expect(onUpdateProfile).toHaveBeenCalledWith("Mihir Shekhar");
+    });
 
     fireEvent.click(screen.getByText("Documentation"));
     expect(screen.getByText("REST API Reference")).toBeTruthy();

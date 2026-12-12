@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import EventCard from "../components/EventCard";
+import EventDetailPage from "../components/EventDetailPage";
 
 const BASE_EVENT = {
   id: 1,
@@ -13,7 +14,7 @@ const BASE_EVENT = {
   seats_available: 30,
 };
 
-describe("EventCard Component", () => {
+describe("EventCard & EventDetailPage", () => {
   const now = new Date("2026-12-12T12:00:00Z");
 
   it("disables booking and shows Event Started when event has already started", () => {
@@ -22,7 +23,7 @@ describe("EventCard Component", () => {
         event={{ ...BASE_EVENT, date_time: "2026-12-11T18:00:00Z" }}
         user={{ sub: "u@example.com", role: "user" }}
         now={now}
-        onBook={vi.fn()}
+        onSelect={vi.fn()}
       />
     );
 
@@ -36,7 +37,7 @@ describe("EventCard Component", () => {
         event={{ ...BASE_EVENT, seats_available: 0 }}
         user={{ sub: "u@example.com", role: "user" }}
         now={now}
-        onBook={vi.fn()}
+        onSelect={vi.fn()}
       />
     );
 
@@ -44,26 +45,42 @@ describe("EventCard Component", () => {
     expect(btn.disabled).toBe(true);
   });
 
-  it("supports booking > 6 tickets with a promo code", async () => {
-    const onBook = vi.fn().mockResolvedValue(true);
+  it("opens detail view when EventCard is clicked", () => {
+    const onSelect = vi.fn();
     render(
       <EventCard
         event={BASE_EVENT}
         user={{ sub: "u@example.com", role: "user" }}
         now={now}
+        onSelect={onSelect}
+      />
+    );
+
+    fireEvent.click(screen.getByRole("button", { name: "Book Tickets →" }));
+    expect(onSelect).toHaveBeenCalledWith(BASE_EVENT);
+  });
+
+  it("renders user details, applies WELCOME20 offer, and books >6 tickets on EventDetailPage", async () => {
+    const onBook = vi.fn().mockResolvedValue(true);
+    render(
+      <EventDetailPage
+        event={BASE_EVENT}
+        user={{ name: "Mihir", sub: "mihir@example.com", role: "user" }}
+        now={now}
+        onBack={vi.fn()}
         onBook={onBook}
       />
     );
 
+    expect(screen.getByText("Mihir")).toBeTruthy();
+    expect(screen.getByText("mihir@example.com")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("button", { name: "Apply WELCOME20" }));
     const qtyInput = screen.getByLabelText("Tickets for Coldplay Live");
     fireEvent.change(qtyInput, { target: { value: "8" } });
 
-    const promoInput = screen.getByLabelText("Promo code for Coldplay Live");
-    fireEvent.change(promoInput, { target: { value: "welcome20" } });
-
-    const bookBtn = screen.getByRole("button", { name: /Book · ₹16,000/ });
-    expect(bookBtn.disabled).toBe(false);
-    fireEvent.click(bookBtn);
+    const confirmBtn = screen.getByRole("button", { name: /Confirm & Book · ₹12,800/ });
+    fireEvent.click(confirmBtn);
 
     await waitFor(() => {
       expect(onBook).toHaveBeenCalledWith(BASE_EVENT, 8, "WELCOME20");

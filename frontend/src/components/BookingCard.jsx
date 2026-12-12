@@ -1,3 +1,4 @@
+import { memo } from "react";
 import { getEventBannerImage } from "../lib/eventArtwork";
 import { canCancelBooking } from "../lib/events";
 import { formatEventDate, formatINR } from "../lib/format";
@@ -21,7 +22,7 @@ function Spec({ label, children }) {
  * A booking stub in "My Bookings". Supports `horizontal`, `vertical`, `grid`,
  * and `wallet` layouts while preserving cancellation eligibility rules.
  */
-export default function BookingCard({
+function BookingCard({
   booking,
   now,
   layout = "horizontal",
@@ -150,3 +151,5 @@ export default function BookingCard({
     </div>
   );
 }
+
+export default memo(BookingCard);

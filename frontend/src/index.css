@@ -13,18 +13,30 @@
   --color-ink-850: #111827;
   --color-ink-800: #111c27;
 
-  --animate-fade-up: fade-up 0.35s ease both;
+  --animate-fade-up: fade-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
+  --animate-panel-in: panel-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-float-slow: float-slow 12s ease-in-out infinite;
   --animate-gradient-x: gradient-x 8s ease infinite;
 
   @keyframes fade-up {
     from {
       opacity: 0;
-      transform: translateY(14px);
+      transform: translate3d(0, 14px, 0);
     }
     to {
       opacity: 1;
-      transform: translateY(0);
+      transform: translate3d(0, 0, 0);
+    }
+  }
+
+  @keyframes panel-in {
+    from {
+      opacity: 0;
+      transform: translate3d(14px, 8px, 0) scale(0.985);
+    }
+    to {
+      opacity: 1;
+      transform: translate3d(0, 0, 0) scale(1);
     }
   }
 
