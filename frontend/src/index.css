@@ -1,14 +1,51 @@
-@import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap');
+@import url("https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&display=swap");
 @import "tailwindcss";
 
-*, *::before, *::after {
-  box-sizing: border-box;
+/*
+ * StagePass design tokens (Tailwind CSS v4).
+ * Every value declared in @theme becomes a utility, e.g. `bg-ink-900`,
+ * `font-sans`, `animate-fade-up`. All component styling lives in JSX
+ * utilities; this file only holds tokens and a handful of global rules.
+ */
+@theme {
+  --font-sans: "Inter", ui-sans-serif, system-ui, -apple-system, sans-serif;
+
+  --color-ink-950: #090d16;
+  --color-ink-900: #0b1120;
+  --color-ink-850: #111827;
+  --color-ink-800: #111c27;
+
+  --animate-fade-up: fade-up 0.35s ease both;
+
+  @keyframes fade-up {
+    from {
+      opacity: 0;
+      transform: translateY(14px);
+    }
+    to {
+      opacity: 1;
+      transform: translateY(0);
+    }
+  }
 }
 
-body {
-  margin: 0;
-  font-family: 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
-  background-color: #f8fafc;
-  color: #0f172a;
-  -webkit-font-smoothing: antialiased;
+@layer base {
+  body {
+    @apply min-h-screen bg-ink-950 font-sans text-slate-50 antialiased;
+    background-image:
+      radial-gradient(circle at 12% 18%, rgb(99 102 241 / 0.22) 0%, transparent 45%),
+      radial-gradient(circle at 85% 15%, rgb(236 72 153 / 0.2) 0%, transparent 50%),
+      radial-gradient(circle at 50% 85%, rgb(6 182 212 / 0.12) 0%, transparent 45%);
+    background-attachment: fixed;
+  }
+
+  /* Native date/time pickers render light icons on the dark theme. */
+  input[type="date"],
+  input[type="datetime-local"] {
+    color-scheme: dark;
+  }
+
+  button:not(:disabled) {
+    cursor: pointer;
+  }
 }
