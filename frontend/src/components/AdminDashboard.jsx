@@ -1,5 +1,8 @@
+import { useState } from "react";
+import { api } from "../api";
 import { formatINR } from "../lib/format";
 import Button from "./ui/Button";
+import { INPUT_CLASS } from "./ui/Field";
 import { Panel, SectionHeader } from "./ui/Layout";
 
 function StatCard({ label, value, sub, accent = "text-white" }) {
@@ -32,6 +35,26 @@ export default function AdminDashboard({
   onNavigate,
 }) {
   const dbHealthy = health?.database === "connected";
+  const [scanToken, setScanToken] = useState("");
+  const [scanResult, setScanResult] = useState(null);
+  const [scanning, setScanning] = useState(false);
+
+  const handleVerifyPass = async (e) => {
+    e.preventDefault();
+    if (!scanToken.trim()) return;
+    setScanning(true);
+    try {
+      const res = await api.verifyPass(scanToken.trim());
+      setScanResult(res);
+      if (res.status === "VALID_CHECKED_IN") {
+        onRefresh?.();
+      }
+    } catch (err) {
+      setScanResult({ status: "INVALID", message: err.message });
+    } finally {
+      setScanning(false);
+    }
+  };
 
   return (
     <section className="text-left">
@@ -106,6 +129,54 @@ export default function AdminDashboard({
           accent="text-white"
         />
       </div>
+
+      {/* Gate Check-In Scanner */}
+      <Panel className="mb-6">
+        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="font-display text-lg font-extrabold text-white">
+              Gate Check-In Scanner
+            </h3>
+            <p className="text-xs text-slate-400">
+              Verify HMAC-signed QR pass tokens (e.g. <code className="font-mono">SP-12-...</code>) to prevent duplicate entry.
+            </p>
+          </div>
+        </div>
+        <form onSubmit={handleVerifyPass} className="flex flex-col gap-2.5 sm:flex-row">
+          <input
+            type="text"
+            placeholder="Paste signed pass token (SP-<id>-<hmac>)"
+            aria-label="Pass token"
+            value={scanToken}
+            onChange={(e) => setScanToken(e.target.value)}
+            className={`${INPUT_CLASS} flex-1 font-mono text-xs`}
+          />
+          <Button type="submit" disabled={scanning}>
+            {scanning ? "Verifying..." : "Verify & Check In"}
+          </Button>
+        </form>
+        {scanResult && (
+          <div
+            className={`mt-3 rounded-xl border p-3 text-xs ${
+              scanResult.status === "VALID_CHECKED_IN"
+                ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+                : scanResult.status === "ALREADY_CHECKED_IN"
+                  ? "border-amber-400/40 bg-amber-500/15 text-amber-300"
+                  : "border-red-400/40 bg-red-500/15 text-red-300"
+            }`}
+          >
+            <div className="font-extrabold uppercase">
+              {scanResult.status.replaceAll("_", " ")} — {scanResult.message}
+            </div>
+            {scanResult.event_name && (
+              <div className="mt-1 text-slate-200">
+                {scanResult.event_name} · {scanResult.attendee_name || scanResult.attendee_email} ·{" "}
+                {scanResult.tickets} ticket(s)
+              </div>
+            )}
+          </div>
+        )}
+      </Panel>
 
       {/* Event Revenue & Occupancy */}
       {analytics && (

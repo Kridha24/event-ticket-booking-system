@@ -42,7 +42,9 @@ export default function ETicketModal({ booking, holder, onClose }) {
             >
               <div className="flex justify-between text-xs text-slate-500">
                 <span>PASS ID: #SP-{String(booking.id).padStart(5, "0")}</span>
-                <span className="font-bold text-green-600">VERIFIED</span>
+                <span className="font-bold text-green-600">
+                  {booking.checked_in_at ? "CHECKED IN ✓" : "VERIFIED"}
+                </span>
               </div>
               <div className="mt-3 flex items-center gap-3.5">
                 <TicketQrSvg seed={token} />

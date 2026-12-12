@@ -18,5 +18,5 @@ export function formatEventDate(isoString) {
 
 /** Stable gate token printed on e-tickets and encoded into the QR seed. */
 export function gateToken(booking) {
-  return `EVT${booking.event_id}-U${booking.user_id}-B${booking.id}`;
+  return booking.pass_signature || `EVT${booking.event_id}-U${booking.user_id}-B${booking.id}`;
 }

@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, Header, Query, status
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import User
-from app.schemas import BookingCreate, BookingResponse
+from app.schemas import BookingCreate, BookingResponse, VerifyPassRequest, VerifyPassResponse
 from app.security import get_current_user, require_admin
 from app.services import booking_service
 
@@ -37,6 +37,15 @@ def get_my_bookings(
     current_user: User = Depends(get_current_user),
 ):
     return booking_service.list_user_bookings(db, current_user, limit=limit, offset=offset)
+
+
+@router.post("/verify-pass", response_model=VerifyPassResponse)
+def verify_pass(
+    payload: VerifyPassRequest,
+    db: Session = Depends(get_db),
+    admin_user: User = Depends(require_admin),
+):
+    return booking_service.verify_and_checkin_pass(db, admin_user, payload.token)
 
 
 @router.post("/{booking_id}/cancel", response_model=BookingResponse)

@@ -63,6 +63,8 @@ export const api = {
     }),
   getMyBookings: () => request("/api/bookings/me"),
   cancelBooking: (id) => request(`/api/bookings/${id}/cancel`, { method: "POST" }),
+  verifyPass: (token) =>
+    request("/api/bookings/verify-pass", { method: "POST", body: JSON.stringify({ token }) }),
   getPromos: () => request("/api/promos"),
   createPromo: (payload) => request("/api/promos", { method: "POST", body: JSON.stringify(payload) }),
   togglePromo: (id, is_active) =>

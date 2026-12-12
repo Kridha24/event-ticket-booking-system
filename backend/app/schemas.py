@@ -128,6 +128,24 @@ class BookingResponse(BaseModel):
     promo_code: str | None = None
     booked_at: datetime
     status: str
+    pass_signature: str | None = None
+    checked_in_at: datetime | None = None
+    checked_in_by: int | None = None
     event: BookingEventSummary | None = None
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class VerifyPassRequest(BaseModel):
+    token: str = Field(..., min_length=3)
+
+
+class VerifyPassResponse(BaseModel):
+    status: str  # VALID_CHECKED_IN | ALREADY_CHECKED_IN | CANCELLED | INVALID
+    message: str
+    booking_id: int | None = None
+    attendee_name: str | None = None
+    attendee_email: str | None = None
+    event_name: str | None = None
+    tickets: int | None = None
+    checked_in_at: datetime | None = None

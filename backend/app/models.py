@@ -61,6 +61,9 @@ class Booking(Base):
         nullable=False,
     )
     status = Column(String, default="confirmed", nullable=False, index=True)
+    pass_signature = Column(String, nullable=True)
+    checked_in_at = Column(DateTime(timezone=True), nullable=True)
+    checked_in_by = Column(Integer, nullable=True)
 
     user = relationship("User", back_populates="bookings")
     event = relationship("Event", back_populates="bookings")

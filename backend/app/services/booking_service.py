@@ -1,9 +1,11 @@
+import hmac
 from datetime import datetime, timezone
 from fastapi import HTTPException, status
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.models import Booking, Event, PromoCode, User
-from app.schemas import BookingCreate
+from app.schemas import BookingCreate, VerifyPassResponse
+from app.security import compute_pass_hmac, format_signed_pass_token, parse_signed_pass_token
 
 
 def _ensure_future_event(event: Event) -> None:
@@ -92,6 +94,10 @@ def create_booking(
     )
     db.add(booking)
     try:
+        db.flush()
+        booking.pass_signature = format_signed_pass_token(
+            booking.id, current_user.id, event.id
+        )
         db.commit()
     except IntegrityError:
         db.rollback()
@@ -170,3 +176,74 @@ def cancel_user_booking(db: Session, current_user: User, booking_id: int) -> Boo
     db.commit()
     db.refresh(booking)
     return booking
+
+
+def verify_and_checkin_pass(
+    db: Session,
+    admin_user: User,
+    raw_token: str,
+) -> VerifyPassResponse:
+    parsed = parse_signed_pass_token(raw_token)
+    if not parsed:
+        return VerifyPassResponse(
+            status="INVALID",
+            message="Malformed pass token. Expected format SP-<id>-<signature>.",
+        )
+
+    booking_id, provided_sig = parsed
+    booking = db.query(Booking).filter(Booking.id == booking_id).with_for_update().first()
+    if not booking:
+        return VerifyPassResponse(
+            status="INVALID",
+            message=f"Booking #{booking_id} does not exist.",
+        )
+
+    expected_sig = compute_pass_hmac(booking.id, booking.user_id, booking.event_id)
+    if not hmac.compare_digest(provided_sig, expected_sig):
+        return VerifyPassResponse(
+            status="INVALID",
+            message="Invalid pass signature. Potential forgery detected.",
+            booking_id=booking.id,
+        )
+
+    attendee = db.query(User).filter(User.id == booking.user_id).first()
+    event = db.query(Event).filter(Event.id == booking.event_id).first()
+
+    if booking.status == "cancelled":
+        return VerifyPassResponse(
+            status="CANCELLED",
+            message="This booking was cancelled and is no longer valid for entry.",
+            booking_id=booking.id,
+            attendee_name=attendee.name if attendee else None,
+            attendee_email=attendee.email if attendee else None,
+            event_name=event.name if event else None,
+            tickets=booking.tickets,
+        )
+
+    if booking.checked_in_at is not None:
+        return VerifyPassResponse(
+            status="ALREADY_CHECKED_IN",
+            message="Pass already scanned and checked in.",
+            booking_id=booking.id,
+            attendee_name=attendee.name if attendee else None,
+            attendee_email=attendee.email if attendee else None,
+            event_name=event.name if event else None,
+            tickets=booking.tickets,
+            checked_in_at=booking.checked_in_at,
+        )
+
+    booking.checked_in_at = datetime.now(timezone.utc)
+    booking.checked_in_by = admin_user.id
+    db.commit()
+    db.refresh(booking)
+
+    return VerifyPassResponse(
+        status="VALID_CHECKED_IN",
+        message="Valid pass! Attendee checked in successfully.",
+        booking_id=booking.id,
+        attendee_name=attendee.name if attendee else None,
+        attendee_email=attendee.email if attendee else None,
+        event_name=event.name if event else None,
+        tickets=booking.tickets,
+        checked_in_at=booking.checked_in_at,
+    )
