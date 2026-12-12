@@ -128,4 +128,76 @@ describe("SeatMap3D & E-Ticket Seat Sync", () => {
       expect(screen.queryByText(/Selected \(1\):/)).toBeNull();
     });
   });
+
+  it("supports mixed-section seat selection with live summed total and displays seat_unit", async () => {
+    const MIXED_LAYOUT = {
+      event_id: 2,
+      category: "Cinema",
+      layout_type: "cinema",
+      screen_label: "ALL EYES THIS WAY — IMAX SCREEN",
+      seat_unit: "Seat",
+      zones: [
+        {
+          tier_name: "Recliner VIP",
+          price: 1199,
+          seats_total: 4,
+          seats_available: 4,
+          rows: ["A"],
+          seats_per_row: 4,
+          seat_prefix: "RECLINER",
+        },
+        {
+          tier_name: "Classic",
+          price: 499,
+          seats_total: 4,
+          seats_available: 4,
+          rows: ["A"],
+          seats_per_row: 4,
+          seat_prefix: "CLASSIC",
+        },
+      ],
+      booked_seats: [],
+      held_seats: [],
+    };
+    vi.spyOn(api, "getEventSeats").mockResolvedValue(MIXED_LAYOUT);
+    vi.spyOn(api, "getActivePromos").mockResolvedValue([]);
+    vi.spyOn(api, "createHold").mockResolvedValue({
+      expires_at: new Date(Date.now() + 300_000).toISOString(),
+    });
+    vi.spyOn(api, "releaseHold").mockResolvedValue(null);
+
+    render(
+      <EventDetailPage
+        event={{
+          id: 2,
+          event_code: "MIX-1",
+          name: "Mixed IMAX",
+          venue: "PVR IMAX, Mumbai",
+          category: "Cinema",
+          date_time: "2026-12-25T18:00:00Z",
+          ticket_price: 499,
+          seats_available: 8,
+          tiers: [
+            { name: "Recliner VIP", price: 1199, seats_available: 4 },
+            { name: "Classic", price: 499, seats_available: 4 },
+          ],
+        }}
+        user={{ sub: "u@example.com", role: "user" }}
+        now={new Date("2026-12-12T12:00:00Z")}
+        onBack={vi.fn()}
+        onBook={vi.fn()}
+      />
+    );
+
+    const reclinerBtn = await screen.findByRole("button", { name: "Seat RECLINER-A1" });
+    const classicBtn = await screen.findByRole("button", { name: "Seat CLASSIC-A1" });
+    fireEvent.click(reclinerBtn);
+    fireEvent.click(classicBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Selected \(2\):/)).toBeTruthy();
+      expect(screen.getByText(/Proceed to Instant Checkout · ₹1,698/)).toBeTruthy();
+      expect(screen.getByTestId("seatmap-unit-badge").textContent).toContain("Seat");
+    });
+  });
 });
