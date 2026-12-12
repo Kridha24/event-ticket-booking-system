@@ -1,6 +1,8 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { api } from "../api";
 import ETicketModal from "../components/ETicketModal";
+import EventDetailPage from "../components/EventDetailPage";
 import SeatMap3D from "../components/SeatMap3D";
 
 const SAMPLE_LAYOUT = {
@@ -82,5 +84,48 @@ describe("SeatMap3D & E-Ticket Seat Sync", () => {
 
     expect(screen.getByText(/SEATS: RECLINER-A3, RECLINER-A4/)).toBeTruthy();
     expect(screen.getByText("RECLINER-A3, RECLINER-A4")).toBeTruthy();
+  });
+
+  it("integrates SeatMap3D with EventDetailPage selection bar and Clear seats button", async () => {
+    vi.spyOn(api, "getEventSeats").mockResolvedValue(SAMPLE_LAYOUT);
+    vi.spyOn(api, "getActivePromos").mockResolvedValue([]);
+    vi.spyOn(api, "createHold").mockResolvedValue({
+      expires_at: new Date(Date.now() + 300_000).toISOString(),
+    });
+    vi.spyOn(api, "releaseHold").mockResolvedValue(null);
+
+    render(
+      <EventDetailPage
+        event={{
+          id: 1,
+          event_code: "CIN-1",
+          name: "Interstellar IMAX",
+          venue: "PVR IMAX, Bengaluru",
+          category: "Cinema",
+          date_time: "2026-12-25T18:00:00Z",
+          ticket_price: 499,
+          seats_available: 16,
+          tiers: [{ name: "Recliner VIP", price: 1199, seats_available: 6 }],
+        }}
+        user={{ sub: "u@example.com", role: "user" }}
+        now={new Date("2026-12-12T12:00:00Z")}
+        onBack={vi.fn()}
+        onBook={vi.fn()}
+      />
+    );
+
+    const seatBtn = await screen.findByRole("button", { name: "Seat RECLINER-A3" });
+    fireEvent.click(seatBtn);
+
+    await waitFor(() => {
+      expect(screen.getByText(/Selected \(1\):/)).toBeTruthy();
+    });
+
+    const clearBtn = screen.getByRole("button", { name: "Clear seats" });
+    fireEvent.click(clearBtn);
+
+    await waitFor(() => {
+      expect(screen.queryByText(/Selected \(1\):/)).toBeNull();
+    });
   });
 });
