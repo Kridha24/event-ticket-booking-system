@@ -30,7 +30,7 @@ export default function AuthPage({ initialMode = "signup", loading, onSubmit, on
   };
 
   return (
-    <div className="grid min-h-[calc(100vh-64px)] animate-fade-up items-center gap-9 bg-[linear-gradient(95deg,rgb(6_10_22/0.82)_0%,rgb(10_15_32/0.45)_55%,rgb(6_10_22/0.72)_100%),url('/auth-stadium.png')] bg-cover bg-center px-5 py-8 lg:grid-cols-[1.15fr_0.85fr] lg:px-16 lg:py-12">
+    <div className="grid min-h-screen animate-fade-up items-center gap-9 bg-[linear-gradient(95deg,rgb(6_10_22/0.82)_0%,rgb(10_15_32/0.45)_55%,rgb(6_10_22/0.72)_100%),url('/auth-stadium.png')] bg-cover bg-center px-5 py-8 lg:grid-cols-[1.15fr_0.85fr] lg:px-16 lg:py-12">
       <section className="flex flex-col justify-center gap-4 text-left">
         <span className="w-fit rounded-full border border-white/20 bg-slate-900/65 px-3.5 py-1.5 text-xs font-bold tracking-wider text-slate-200 backdrop-blur-md">
           LIVE INVENTORY · ZERO OVERBOOKING
@@ -57,9 +57,11 @@ export default function AuthPage({ initialMode = "signup", loading, onSubmit, on
 
       <section className="flex justify-center lg:justify-end">
         <div className="w-full max-w-[420px] rounded-[22px] border border-white/20 bg-[rgb(20_26_46/0.62)] p-7 text-left shadow-[0_24px_60px_rgb(0_0_0/0.65),inset_0_1px_0_rgb(255_255_255/0.18)] backdrop-blur-xl">
-          <Button variant="ghost" size="sm" className="mb-4" onClick={onBack}>
-            ← Back to Events
-          </Button>
+          {onBack && (
+            <Button variant="ghost" size="sm" className="mb-4" onClick={onBack}>
+              ← Back to Events
+            </Button>
+          )}
 
           <h2 className="mb-1.5 text-[26px] font-bold">
             {isSignup ? "Create your StagePass account" : "Welcome back"}

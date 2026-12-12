@@ -39,8 +39,8 @@ export default function App() {
   const [analytics, setAnalytics] = useState(null);
   const [promos, setPromos] = useState([]);
 
-  const [activeTab, setActiveTab] = useState("discover"); // discover | tickets | admin | analytics | settings | auth
-  const [authMode, setAuthMode] = useState("signup");
+  const [activeTab, setActiveTab] = useState("discover"); // discover | tickets | admin | analytics | settings
+  const [authMode, setAuthMode] = useState("login");
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [loading, setLoading] = useState(false);
 
@@ -183,6 +183,7 @@ export default function App() {
   const handleLogout = () => {
     localStorage.removeItem(TOKEN_KEY);
     setToken("");
+    setAuthMode("login");
     setActiveTab("discover");
     showNotice("success", "Signed out.");
   };
@@ -301,13 +302,12 @@ export default function App() {
       <AuroraBackground theme={theme} motionEnabled={motionEnabled} />
       <Toast notice={notice} />
 
-      {activeTab === "auth" && !user ? (
+      {!user ? (
         <AuthPage
           key={authMode}
           initialMode={authMode}
           loading={loading}
           onSubmit={handleAuthSubmit}
-          onBack={() => setActiveTab("discover")}
         />
       ) : (
         <div className="flex min-h-screen flex-col lg:flex-row">
