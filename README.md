@@ -4,28 +4,29 @@ Full-stack, concurrency-safe Event Ticket Booking System built with **FastAPI**,
 
 ## Features & Architecture
 
-- **Clean Service Layer:** Thin FastAPI routers (`backend/app/routers/`) delegating business logic to `event_service.py` and `booking_service.py`.
-- **Centralized Config & Observability:** `pydantic-settings` configuration (`app/config.py`), `X-Request-ID` + structured timing logs, DB-verified `/health` readiness check (`SELECT 1`), and sliding-window auth rate limiting.
-- **Database Migrations & Precision:** PostgreSQL with **Alembic** migrations (`backend/alembic/`), `Numeric(10, 2)` monetary columns, and query indexes on event dates and booking keys.
-- **Concurrency Safety:** PostgreSQL row-level locking (`SELECT ... FOR UPDATE`) on event seat decrements and promo redemptions, verified with a multi-threaded `ThreadPoolExecutor` test.
-- **Idempotency Keys:** `Idempotency-Key` header (`bookings.py` + unique `(user_id, idempotency_key)` constraint with `IntegrityError` recovery) prevents duplicate reservations on retries.
-- **DevOps Ready:** Full-stack `docker-compose.yml` (PostgreSQL + FastAPI + Nginx React SPA) and GitHub Actions CI (`.github/workflows/ci.yml`).
-- **Promo Codes & Business Rules:** Unique `event_code` enforcement, past-event booking/cancellation blocks, whole-number ticket validation (`>= 1` and `<= seats_available`), active-booking delete guard, and seat restoration on cancellation.
-- **Admin Analytics & Modular UI:** Revenue/occupancy breakdown, promo code management, scannable QR digital e-tickets (`TicketQrSvg`), and a dark glassmorphic Tailwind CSS v4 frontend.
+- **Clean Service Layer & Modular Frontend:** Thin FastAPI routers (`backend/app/routers/`) delegating to `event_service.py` and `booking_service.py`; React SPA organized into `hooks/` (`useAuth`, `useStagePassData`), `lib/`, `components/ui/`, and feature pages (`AdminDashboard`, `EventDetailPage`, `HostAndPromoPage`, `SettingsPage`).
+- **Concurrency Safety & 5-Min Seat Holds:** PostgreSQL row-level locking (`SELECT ... FOR UPDATE`) on event, tier, and promo rows, plus `SeatHold` 5-minute soft checkout reservations (`POST/DELETE /api/events/{id}/hold`) with a live `MM:SS` countdown.
+- **Interactive Ticket Tiers:** Optional per-event `VIP` / `Gold` / `General` tiers (`EventTier` model) with per-tier pricing and seat inventory synchronization.
+- **Sold-Out Waitlist & Auto-Promotion:** Users join waitlists on sold-out events (`POST /api/events/{id}/waitlist`), and cancellations automatically promote earliest `WAITING` entries to `NOTIFIED`.
+- **Signed QR Gate-Pass & Check-In Scanner:** HMAC-SHA256 signed pass tokens (`SP-<id>-<hmac>`), 3D flippable QR e-tickets (`ETicketModal`), and an Admin Gate Check-In Scanner (`POST /api/bookings/verify-pass`) preventing double-entry and forged/cancelled passes.
+- **Smart Promo Rule Engine & Idempotency:** Active/paused promo toggle, `min_tickets` & `expires_at` enforcement, checkout unlock nudges, and `Idempotency-Key` header with `IntegrityError` replay recovery.
+- **Live Concurrency Telemetry & 3D UI:** Admin Control Center with live DB `/health`, revenue/discount/refund/AOV metrics, registered users directory, live holds/check-ins/idempotency audit feed, Light/Dark theme modes, and 60fps 3D animations (`Tilt3DCard`, `HeroBackdrop3D`) with `prefers-reduced-motion` support.
+- **DevOps Ready:** `docker-compose.yml` (PostgreSQL 16 + FastAPI + Nginx React SPA), Alembic migrations, and GitHub Actions CI (`.github/workflows/ci.yml`).
 
 ## API Endpoints
 
 | Group | Method & Path | Access | Notes |
 |---|---|---|---|
-| Auth | `POST /api/auth/register`, `POST /api/auth/login` | Public | Returns user profile / JWT bearer token |
-| Events | `GET /api/events` | Authenticated | Lists upcoming events (`date_time > now`) |
-| Events | `GET /api/events/search` | Authenticated | Filter by `name`, `venue`, `category`, `start_date`, `end_date`, `min_price`, `max_price` |
-| Events | `POST /api/events`, `PUT /api/events/{id}`, `DELETE /api/events/{id}` | Admin | Event CRUD (blocks delete if active bookings exist) |
-| Events | `POST /api/events/{id}/add-seats`, `GET /api/events/analytics` | Admin | Add inventory seats / view revenue & occupancy |
-| Bookings | `POST /api/events/{id}/book` | Authenticated | Body `{ "tickets": 2, "promo_code"?: "WELCOME20" }`, optional `Idempotency-Key` header |
-| Bookings | `GET /api/bookings/me` | Authenticated | Lists logged-in user's bookings with embedded event summary |
-| Bookings | `POST /api/bookings/{id}/cancel` | Owner | Cancels confirmed upcoming booking and restores seats |
-| Promos | `GET /api/promos`, `POST /api/promos` | Admin | List & create percentage discount promo codes |
+| Auth | `POST /api/auth/register`, `POST /api/auth/login` | Public (Rate Limited) | JWT bearer token (`HS256`) + `bcrypt` |
+| Auth | `PUT /api/auth/me`, `GET /api/auth/users` | Authenticated / Admin | Update profile name (refreshes JWT) / list registered users |
+| Events | `GET /api/events`, `GET /api/events/search` | Authenticated | Upcoming events & multi-filter search with optional `limit`/`offset` |
+| Events | `POST /api/events`, `PUT /api/events/{id}`, `DELETE /api/events/{id}` | Admin | Event CRUD (optional `tiers`, active-booking delete guard) |
+| Events | `POST /api/events/{id}/add-seats`, `GET /api/events/analytics` | Admin | Row-locked seat addition / full revenue, occupancy & live telemetry |
+| Holds & Waitlist | `POST/DELETE /api/events/{id}/hold`, `POST/DELETE /api/events/{id}/waitlist`, `GET /api/waitlist/me` | Authenticated | 5-min soft seat holds & sold-out waitlist with auto-promotion |
+| Bookings | `POST /api/events/{id}/book` | Authenticated | Supports `tickets`, `promo_code`, `tier_name`, and `Idempotency-Key` |
+| Bookings | `GET /api/bookings/me`, `GET /api/bookings` | Owner / Admin | User's bookings with event summary / global admin bookings feed |
+| Bookings | `POST /api/bookings/{id}/cancel`, `POST /api/bookings/verify-pass` | Owner / Admin | Cancel & restore seats/promos/waitlist; HMAC gate check-in scanner |
+| Promos | `GET /api/promos`, `GET /api/promos/active`, `POST /api/promos`, `PATCH/DELETE /api/promos/{id}` | Admin / Auth | Smart promo rules (`min_tickets`, `expires_at`, `is_active`) |
 
 ## Setup & Run Locally
 
@@ -45,7 +46,6 @@ docker compose up --build
 - PostgreSQL running locally with two databases: `event_booking_db` and `event_booking_test_db`
 
 ### 1. Environment Variables
-Copy `.env.example` to `.env` (or export variables in your shell) and update PostgreSQL credentials:
 ```bash
 cp .env.example .env
 ```
@@ -76,14 +76,13 @@ Open `http://localhost:5173` in your browser.
 
 ## Test Report
 
-### Backend (`pytest --cov=app`)
+### Backend (`pytest`)
 ```bash
 cd backend
 source venv/bin/activate
-python -m pytest --cov=app --cov-fail-under=90 -q
+python -m pytest -q
 ```
-- **Result:** `49 passed` across 10 test modules (auth, events, bookings, concurrency, idempotency, promo restoration, pagination, healthcheck, rate limiting, and spec contract)
-- **Coverage:** **95%+** enforced via CI (`--cov-fail-under=90`)
+- **Result:** `61 passed` across 14 test modules (auth, profile, admin users/bookings/telemetry, events, tiers, seat holds, waitlist, smart promos, promo management, check-in verification, concurrency, idempotency, healthcheck, rate limiting, and spec contract).
 
 ### Frontend (`npm test` & `npm run build`)
 ```bash
@@ -91,18 +90,17 @@ cd frontend
 npm test
 npm run build
 ```
-- **Result:** `12 passed` across 5 test files (`api.test.js`, `events.test.js`, `TicketQrSvg.test.jsx`, `EventCard.test.jsx`, `BookingCard.test.jsx`)
-- **Production Build:** `vite build` succeeds cleanly
+- **Result:** `19 passed` across 7 test files (`api.test.js`, `events.test.js`, `TicketQrSvg.test.jsx`, `EventCard.test.jsx`, `BookingCard.test.jsx`, `SettingsAndWelcome.test.jsx`, `Tilt3DCard.test.jsx`).
+- **Production Build:** `vite build` succeeds cleanly (58 modules).
 
 ## Screenshots
-*(Add screenshots of the Discover, Auth Portal, My Bookings / QR E-Ticket, and Admin Analytics views here before final submission.)*
+*(Add screenshots of the Discover, Auth Portal, My Bookings / 3D QR E-Ticket, and Admin Control Center views here before final submission.)*
 
 ## My AI Usage
 
 - **AI Tools Used:** Gemini / Antigravity coding assistant.
 - **How AI Was Used:**
-  - Brainstorming the REST API structure, PostgreSQL row-locking (`SELECT ... FOR UPDATE`), and idempotency key design.
-  - Following TDD Red → Green → Refactor cycles: generating initial failing test suites for auth, events, bookings, concurrency, and spec contract alignment before implementing service logic.
-  - Refactoring the React frontend into modular Tailwind CSS v4 components (`Navbar`, `AuthPage`, `EventCard`, `EventFilters`, `BookingCard`, `ETicketModal`, `EventFormFields`) and adding Vitest + React Testing Library unit/component tests.
-  - Auditing the codebase against the kata specification to catch and fix route mismatches (`POST /api/events/{id}/book`, `POST /api/bookings/{id}/cancel`), auth protection on events, and UI edge cases (`Event Started` / `Sold Out` states).
-- **Reflection:** Using AI accelerated boilerplate, test-case enumeration, and UI modularization, while keeping all business rules verified through automated backend (`pytest` against real PostgreSQL) and frontend (`vitest`) test suites. All AI-assisted commits include `Co-authored-by:` trailers, and raw session exports are stored in `prompts/`.
+  - Designing the REST API structure, PostgreSQL row-locking (`SELECT ... FOR UPDATE`), HMAC-signed pass verification, 5-minute seat holds, waitlist auto-promotion, and idempotency key recovery.
+  - Following TDD Red → Green → Refactor cycles across backend `pytest` suites and frontend Vitest + React Testing Library tests.
+  - Architecting the modular React 19 + Tailwind CSS v4 frontend with Light/Dark themes, 3D animations (`Tilt3DCard`, `HeroBackdrop3D`, `ETicketModal`), and Admin Control Center.
+- **Reflection:** Using AI accelerated feature delivery, edge-case test coverage, and UI modularization while keeping every requirement verified through automated backend (`pytest` against real PostgreSQL) and frontend (`vitest`) test suites. All AI-assisted commits include `Co-authored-by:` trailers, and raw session exports belong in `prompts/`.
