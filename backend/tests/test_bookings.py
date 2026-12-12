@@ -44,7 +44,7 @@ def test_book_tickets_success_decrements_seats(client):
     assert data["total_price"] == 1500.0
     assert data["status"] == "confirmed"
 
-    events_res = client.get("/api/events")
+    events_res = client.get("/api/events", headers=headers)
     assert events_res.json()[0]["seats_available"] == 7
 
 
@@ -76,5 +76,5 @@ def test_cancel_booking_restores_seats(client):
     assert cancel_res.status_code == 200
     assert cancel_res.json()["status"] == "cancelled"
 
-    events_res = client.get("/api/events")
+    events_res = client.get("/api/events", headers=headers)
     assert events_res.json()[0]["seats_available"] == 10

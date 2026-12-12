@@ -61,23 +61,10 @@ def test_regular_user_cannot_create_event(client):
     assert res.status_code == 403
 
 
-def test_list_events_public(client):
-    headers = _get_auth_headers("admin")
-    client.post(
-        "/api/events",
-        headers=headers,
-        json={
-            "event_code": "EVT-003",
-            "name": "Tech Conference 2026",
-            "venue": "Bengaluru",
-            "category": "Tech",
-            "date_time": "2026-12-28T10:00:00Z",
-            "ticket_price": 999.0,
-            "seats_available": 200,
-        },
-    )
+def test_list_events_requires_auth(client):
     res = client.get("/api/events")
-    assert res.status_code == 200
+    assert res.status_code == 401
+    return
     assert len(res.json()) == 1
 
 

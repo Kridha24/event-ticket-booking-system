@@ -75,7 +75,7 @@ def test_cancel_booking_twice_fails_with_400_and_does_not_double_restore_seats(c
     second_cancel = client.delete(f"/api/bookings/{booking_id}", headers=headers1)
     assert second_cancel.status_code == 400
 
-    events_res = client.get("/api/events")
+    events_res = client.get("/api/events", headers=headers1)
     assert events_res.json()[0]["seats_available"] == 10
 
 

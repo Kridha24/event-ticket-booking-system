@@ -118,6 +118,11 @@ def cancel_user_booking(db: Session, current_user: User, booking_id: int) -> Boo
         _ensure_future_event(event)
         event.seats_available += booking.tickets
 
+    if booking.promo_code:
+        promo = db.query(PromoCode).filter(PromoCode.code == booking.promo_code).with_for_update().first()
+        if promo and promo.used_count > 0:
+            promo.used_count -= 1
+
     booking.status = "cancelled"
     db.commit()
     db.refresh(booking)

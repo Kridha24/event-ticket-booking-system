@@ -27,6 +27,15 @@ def get_my_bookings(
     return booking_service.list_user_bookings(db, current_user)
 
 
+@router.post("/{booking_id}/cancel", response_model=BookingResponse)
+def cancel_booking_post(
+    booking_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return booking_service.cancel_user_booking(db, current_user, booking_id)
+
+
 @router.delete("/{booking_id}", response_model=BookingResponse)
 def cancel_booking(
     booking_id: int,

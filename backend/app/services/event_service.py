@@ -7,7 +7,8 @@ from app.schemas import EventCreate, EventUpdate
 
 
 def list_all_events(db: Session) -> list[Event]:
-    return db.query(Event).order_by(Event.date_time.asc()).all()
+    now = datetime.now(timezone.utc)
+    return db.query(Event).filter(Event.date_time > now).order_by(Event.date_time.asc()).all()
 
 
 def search_filtered_events(
@@ -20,7 +21,7 @@ def search_filtered_events(
     min_price: float | None = None,
     max_price: float | None = None,
 ) -> list[Event]:
-    query = db.query(Event)
+    query = db.query(Event).filter(Event.date_time > datetime.now(timezone.utc))
     if name:
         query = query.filter(Event.name.ilike(f"%{name.strip()}%"))
     if venue:

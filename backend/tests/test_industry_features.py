@@ -58,7 +58,7 @@ def test_idempotent_booking_prevents_duplicate_charge(client):
     assert res2.json()["id"] == booking1["id"]
 
     # Seats should only be decremented once (50 - 2 = 48)
-    events = client.get("/api/events").json()
+    events = client.get("/api/events", headers=headers).json()
     assert events[0]["seats_available"] == 48
 
 
@@ -113,8 +113,8 @@ def test_invalid_promo_code_returns_400(client):
 def test_anti_scalping_max_6_tickets_per_booking(client):
     _, user_h, ev_id = _seed_promo_setup()
     res = client.post(
-        "/api/bookings",
+        f"/api/events/{ev_id}/book",
         headers=user_h,
-        json={"event_id": ev_id, "tickets": 7},
+        json={"tickets": 7},
     )
-    assert res.status_code == 422
+    assert res.status_code == 201

@@ -80,9 +80,14 @@ class PromoResponse(BaseModel):
     model_config = ConfigDict(from_attributes=True)
 
 
+class EventBookRequest(BaseModel):
+    tickets: StrictInt = Field(..., gt=0)
+    promo_code: str | None = None
+
+
 class BookingCreate(BaseModel):
     event_id: int
-    tickets: StrictInt = Field(..., gt=0, le=6)
+    tickets: StrictInt = Field(..., gt=0)
     promo_code: str | None = None
 
 

@@ -1,17 +1,17 @@
 from datetime import date
-from fastapi import APIRouter, Depends, Query, status
+from fastapi import APIRouter, Depends, Header, Query, status
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import User
-from app.schemas import AddSeatsRequest, EventCreate, EventResponse, EventUpdate
-from app.security import require_admin
-from app.services import event_service
+from app.schemas import AddSeatsRequest, BookingCreate, BookingResponse, EventBookRequest, EventCreate, EventResponse, EventUpdate
+from app.security import get_current_user, require_admin
+from app.services import booking_service, event_service
 
 router = APIRouter(prefix="/api/events", tags=["Events"])
 
 
 @router.get("", response_model=list[EventResponse])
-def list_events(db: Session = Depends(get_db)):
+def list_events(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
     return event_service.list_all_events(db)
 
 
@@ -25,61 +25,47 @@ def search_events(
     min_price: float | None = Query(default=None, ge=0),
     max_price: float | None = Query(default=None, ge=0),
     db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
 ):
     return event_service.search_filtered_events(
-        db=db,
-        name=name,
-        venue=venue,
-        category=category,
-        start_date=start_date,
-        end_date=end_date,
-        min_price=min_price,
-        max_price=max_price,
+        db=db, name=name, venue=venue, category=category,
+        start_date=start_date, end_date=end_date, min_price=min_price, max_price=max_price,
     )
 
 
 @router.get("/analytics")
-def events_analytics(
-    db: Session = Depends(get_db),
-    _: User = Depends(require_admin),
-):
+def events_analytics(db: Session = Depends(get_db), _: User = Depends(require_admin)):
     return event_service.get_events_analytics(db)
 
 
-@router.post("", response_model=EventResponse, status_code=status.HTTP_201_CREATED)
-def create_event(
-    payload: EventCreate,
+@router.post("/{event_id}/book", response_model=BookingResponse, status_code=status.HTTP_201_CREATED)
+def book_event_tickets(
+    event_id: int,
+    payload: EventBookRequest,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     db: Session = Depends(get_db),
-    _: User = Depends(require_admin),
+    current_user: User = Depends(get_current_user),
 ):
+    booking_payload = BookingCreate(event_id=event_id, tickets=payload.tickets, promo_code=payload.promo_code)
+    return booking_service.create_booking(db, current_user, booking_payload, idempotency_key)
+
+
+@router.post("", response_model=EventResponse, status_code=status.HTTP_201_CREATED)
+def create_event(payload: EventCreate, db: Session = Depends(get_db), _: User = Depends(require_admin)):
     return event_service.create_new_event(db, payload)
 
 
 @router.put("/{event_id}", response_model=EventResponse)
-def update_event(
-    event_id: int,
-    payload: EventUpdate,
-    db: Session = Depends(get_db),
-    _: User = Depends(require_admin),
-):
+def update_event(event_id: int, payload: EventUpdate, db: Session = Depends(get_db), _: User = Depends(require_admin)):
     return event_service.update_existing_event(db, event_id, payload)
 
 
 @router.post("/{event_id}/add-seats", response_model=EventResponse)
-def add_seats(
-    event_id: int,
-    payload: AddSeatsRequest,
-    db: Session = Depends(get_db),
-    _: User = Depends(require_admin),
-):
+def add_seats(event_id: int, payload: AddSeatsRequest, db: Session = Depends(get_db), _: User = Depends(require_admin)):
     return event_service.add_event_seats(db, event_id, payload.seats)
 
 
 @router.delete("/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_event(
-    event_id: int,
-    db: Session = Depends(get_db),
-    _: User = Depends(require_admin),
-):
+def delete_event(event_id: int, db: Session = Depends(get_db), _: User = Depends(require_admin)):
     event_service.delete_existing_event(db, event_id)
     return None
