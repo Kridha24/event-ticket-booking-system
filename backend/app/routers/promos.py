@@ -12,7 +12,6 @@ router = APIRouter(prefix="/api/promos", tags=["Promos"])
 @router.get("/active", response_model=list[PromoResponse])
 def list_active_promos(
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
 ):
     now = datetime.now(timezone.utc)
     promos = (

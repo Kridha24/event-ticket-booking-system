@@ -3,13 +3,13 @@
 const BASE =
   "inline-flex items-center justify-center gap-1.5 font-semibold transition " +
   "disabled:cursor-not-allowed disabled:opacity-50 focus-visible:outline-2 " +
-  "focus-visible:outline-offset-2 focus-visible:outline-fuchsia-400";
+  "focus-visible:outline-offset-2 focus-visible:outline-lime-400";
 
 const VARIANTS = {
   primary:
-    "rounded-[10px] bg-linear-to-br from-indigo-600 to-pink-500 font-bold text-white " +
-    "shadow-[0_4px_16px_rgb(236_72_153/0.3)] hover:enabled:-translate-y-px " +
-    "hover:enabled:shadow-[0_8px_22px_rgb(236_72_153/0.45)]",
+    "rounded-[10px] bg-lime-400 font-extrabold text-[#080d1a] " +
+    "shadow-[0_4px_16px_rgb(132_204_22/0.28)] hover:enabled:-translate-y-px hover:enabled:bg-lime-300 " +
+    "hover:enabled:shadow-[0_8px_22px_rgb(132_204_22/0.42)]",
   ghost:
     "btn-ghost-surface rounded-[10px] border border-white/15 bg-white/5 text-slate-50 " +
     "hover:enabled:border-white/25 hover:enabled:bg-white/10",

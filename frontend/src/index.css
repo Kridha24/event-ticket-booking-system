@@ -8,10 +8,10 @@
   --font-sans: "Plus Jakarta Sans", ui-sans-serif, system-ui, -apple-system, sans-serif;
   --font-display: "Outfit", "Space Grotesk", ui-sans-serif, system-ui, sans-serif;
 
-  --color-ink-950: #070a14;
-  --color-ink-900: #0b1120;
-  --color-ink-850: #111827;
-  --color-ink-800: #111c27;
+  --color-ink-950: #080d1a;
+  --color-ink-900: #0d1426;
+  --color-ink-850: #11192e;
+  --color-ink-800: #16203a;
 
   --animate-fade-up: fade-up 0.28s cubic-bezier(0.22, 1, 0.36, 1) both;
   --animate-panel-in: panel-in 0.32s cubic-bezier(0.22, 1, 0.36, 1) both;
@@ -85,7 +85,7 @@
   }
 
   body {
-    @apply min-h-screen bg-ink-950 font-sans text-slate-50 antialiased selection:bg-fuchsia-500/30 selection:text-white;
+    @apply min-h-screen bg-ink-950 font-sans text-slate-50 antialiased selection:bg-lime-400/30 selection:text-lime-200;
   }
 
   h1, h2, h3, .font-display {
@@ -105,7 +105,7 @@
 /* Light-mode surface & text adaptation while keeping dark mode untouched */
 [data-theme="light"] body {
   color: #0f172a;
-  background-color: #f4f6fc;
+  background-color: #f8fafc;
 }
 
 [data-theme="light"] aside,
@@ -176,6 +176,16 @@
 
 [data-theme="light"] .text-indigo-300 {
   color: #4338ca !important;
+}
+
+[data-theme="light"] .text-lime-400,
+[data-theme="light"] .text-lime-300 {
+  color: #4d7c0f !important;
+}
+
+[data-theme="light"] .dark-surface .text-lime-400,
+[data-theme="light"] .dark-surface .text-lime-300 {
+  color: #a3e635 !important;
 }
 
 [data-theme="light"] .text-red-300,

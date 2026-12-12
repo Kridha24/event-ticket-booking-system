@@ -2,17 +2,17 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 import AdminDashboard from "./components/AdminDashboard";
 import AuroraBackground from "./components/AuroraBackground";
-import AuthPage from "./components/AuthPage";
+import AuthModal from "./components/AuthModal";
 import BookingCard from "./components/BookingCard";
 import ETicketModal from "./components/ETicketModal";
 import EventCard from "./components/EventCard";
 import EventDetailPage from "./components/EventDetailPage";
 import EventFilters from "./components/EventFilters";
 import EventFormFields, { EMPTY_EVENT_FORM } from "./components/EventFormFields";
+import HeroCarouselBanner from "./components/HeroCarouselBanner";
 import HostAndPromoPage from "./components/HostAndPromoPage";
 import SettingsPage from "./components/SettingsPage";
-import Sidebar from "./components/Sidebar";
-import WelcomeBanner from "./components/WelcomeBanner";
+import TopNavbar from "./components/TopNavbar";
 import Button from "./components/ui/Button";
 import ConfirmModal from "./components/ui/ConfirmModal";
 import { EmptyState, SectionHeader, Toast } from "./components/ui/Layout";
@@ -39,6 +39,9 @@ export default function App() {
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [selectedPass, setSelectedPass] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null);
+  const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [pendingIntent, setPendingIntent] = useState(null);
+  const [offersOpen, setOffersOpen] = useState(false);
   const [eventForm, setEventForm] = useState(EMPTY_EVENT_FORM);
   const [promoForm, setPromoForm] = useState({
     code: "",
@@ -64,7 +67,20 @@ export default function App() {
     handleUpdateProfile,
     handleLogout: rawLogout,
   } = useAuth(showNotice, (decoded) => {
-    setActiveTab(decoded?.role === "admin" ? "analytics" : "discover");
+    setAuthModalOpen(false);
+    if (pendingIntent === "tickets") {
+      setActiveTab("tickets");
+    } else if (pendingIntent === "host") {
+      setActiveTab(decoded?.role === "admin" ? "admin" : "discover");
+      if (decoded?.role !== "admin") {
+        showNotice("error", "Admin access is required to host events.");
+      }
+    } else if (pendingIntent === "book" || selectedEvent) {
+      setActiveTab("discover");
+    } else {
+      setActiveTab(decoded?.role === "admin" ? "analytics" : "discover");
+    }
+    setPendingIntent(null);
   });
 
   const {
@@ -76,19 +92,27 @@ export default function App() {
     analytics,
     health,
     promos,
+    activePromos,
     filters,
     setFilters,
     loadAdminData,
     refreshAll,
   } = useStagePassData(token, user, showNotice);
 
+  const openAuth = useCallback(
+    (mode = "login", intent = null) => {
+      setAuthMode(mode);
+      setPendingIntent(intent);
+      setAuthModalOpen(true);
+    },
+    [setAuthMode]
+  );
+
   useEffect(() => {
-    if (user?.role === "admin" && activeTab === "discover" && !selectedEvent) {
-      setActiveTab("analytics");
-    } else if (!user && activeTab !== "discover" && activeTab !== "settings") {
+    if (!user && activeTab !== "discover" && activeTab !== "settings") {
       setActiveTab("discover");
     }
-  }, [user?.role]); // eslint-disable-line react-hooks/exhaustive-deps
+  }, [user, activeTab]);
 
   useEffect(() => {
     document.documentElement.setAttribute("data-theme", colorMode);
@@ -239,6 +263,10 @@ export default function App() {
   };
 
   const handleBook = async (event, qty, promo, tierName = null) => {
+    if (!user) {
+      openAuth("login", "book");
+      return false;
+    }
     try {
       await api.bookTickets({
         event_id: event.id,
@@ -258,6 +286,10 @@ export default function App() {
   };
 
   const handleJoinWaitlist = async (ev) => {
+    if (!user) {
+      openAuth("login", "waitlist");
+      return;
+    }
     try {
       await api.joinWaitlist(ev.id, 1);
       await refreshAll();
@@ -310,93 +342,100 @@ export default function App() {
       <AuroraBackground theme={theme} colorMode={colorMode} motionEnabled={motionEnabled} />
       <Toast notice={notice} />
 
-      {!user ? (
-        <AuthPage
-          key={authMode}
-          initialMode={authMode}
-          loading={authLoading}
-          colorMode={colorMode}
-          onToggleColorMode={() =>
-            handleColorModeChange(colorMode === "dark" ? "light" : "dark")
+      <TopNavbar
+        user={user}
+        activeTab={activeTab}
+        filters={filters}
+        onChangeFilters={setFilters}
+        onNavigate={(tab) => {
+          setSelectedEvent(null);
+          if (tab === "host") {
+            setActiveTab("admin");
+            return;
           }
-          onSubmit={handleAuthSubmit}
-        />
-      ) : (
-        <div className="flex min-h-screen flex-col lg:flex-row">
-          <Sidebar
-            user={user}
-            activeTab={activeTab}
-            onNavigate={(tab) => {
-              setSelectedEvent(null);
-              if (tab === "analytics") loadAdminData();
-              setActiveTab(tab);
-            }}
-            activeBookingsCount={activeBookingsCount}
-            colorMode={colorMode}
-            onToggleColorMode={() =>
-              handleColorModeChange(colorMode === "dark" ? "light" : "dark")
-            }
-            onSignIn={() => setAuthMode("login")}
-            onSignUp={() => setAuthMode("signup")}
-            onLogout={handleLogout}
-          />
+          if (tab === "host-denied") {
+            showNotice("error", "Admin account required to publish events.");
+            return;
+          }
+          if (tab === "analytics") loadAdminData();
+          setActiveTab(tab);
+        }}
+        onOpenAuth={openAuth}
+        onOpenOffers={() => setOffersOpen(true)}
+        onLogout={handleLogout}
+        activeBookingsCount={activeBookingsCount}
+        colorMode={colorMode}
+        onToggleColorMode={() =>
+          handleColorModeChange(colorMode === "dark" ? "light" : "dark")
+        }
+      />
 
-          <main className="min-w-0 flex-1 px-4 pt-6 pb-20 sm:px-6">
-            <div key={`${activeTab}-${selectedEvent?.id ?? "list"}`} className="w-full animate-panel-in">
-              {activeTab === "discover" && selectedEvent && (
-                <EventDetailPage
-                  event={events.find((e) => e.id === selectedEvent.id) ?? selectedEvent}
-                  user={user}
-                  now={now}
-                  onBack={() => setSelectedEvent(null)}
-                  onBook={handleBook}
+      <main className="mx-auto w-full max-w-7xl px-4 pt-6 pb-20 sm:px-6">
+        <div key={`${activeTab}-${selectedEvent?.id ?? "list"}`} className="w-full animate-panel-in">
+          {activeTab === "discover" && selectedEvent && (
+            <EventDetailPage
+              event={events.find((e) => e.id === selectedEvent.id) ?? selectedEvent}
+              user={user}
+              now={now}
+              onBack={() => setSelectedEvent(null)}
+              onBook={handleBook}
+            />
+          )}
+
+          {activeTab === "discover" && !selectedEvent && (
+            <>
+              <HeroCarouselBanner
+                events={events}
+                motionEnabled={motionEnabled}
+                colorMode={colorMode}
+                onSelect={setSelectedEvent}
+              />
+
+              <section className="mb-6 flex flex-col gap-4">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <h1 className="font-display text-2xl font-black tracking-tight text-white sm:text-3xl">
+                      Recommended Events &amp; Live Matches
+                    </h1>
+                    <p className="text-xs text-slate-400 sm:text-sm">
+                      {events.length} upcoming show{events.length === 1 ? "" : "s"} · Instant QR passes &amp; real-time seat locks
+                    </p>
+                  </div>
+                </div>
+                <EventFilters filters={filters} onChange={setFilters} />
+              </section>
+
+              {events.length === 0 ? (
+                <EmptyState
+                  title="No matching events found"
+                  message="Try clearing your search, city, or switching category filters."
                 />
+              ) : (
+                <div className="grid grid-cols-1 gap-6 sm:grid-cols-2 lg:grid-cols-4 xl:grid-cols-5">
+                  {events.map((ev) => {
+                    const wl = waitlist.find((w) => w.event_id === ev.id);
+                    return (
+                      <EventCard
+                        key={ev.id}
+                        event={ev}
+                        user={user}
+                        now={now}
+                        motionEnabled={motionEnabled}
+                        waitlistStatus={wl?.status ?? null}
+                        onSelect={setSelectedEvent}
+                        onJoinWaitlist={handleJoinWaitlist}
+                        onAddSeats={handleAddSeats}
+                        onEdit={(item) =>
+                          setEditingEvent({ ...item, date_time: toDatetimeLocal(item.date_time) })
+                        }
+                        onDelete={requestDeleteEvent}
+                      />
+                    );
+                  })}
+                </div>
               )}
-
-              {activeTab === "discover" && !selectedEvent && (
-                <>
-                  <WelcomeBanner
-                    user={user}
-                    eventCount={events.length}
-                    bookingCount={activeBookingsCount}
-                    motionEnabled={motionEnabled}
-                  />
-
-                  <section className="mb-4 flex flex-col items-center gap-4 text-center">
-                    <EventFilters filters={filters} onChange={setFilters} />
-                  </section>
-
-                  {events.length === 0 ? (
-                    <EmptyState
-                      title="No matching events found"
-                      message="Try clearing your search or switching category filters."
-                    />
-                  ) : (
-                    <div className="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3">
-                      {events.map((ev) => {
-                        const wl = waitlist.find((w) => w.event_id === ev.id);
-                        return (
-                          <EventCard
-                            key={ev.id}
-                            event={ev}
-                            user={user}
-                            now={now}
-                            motionEnabled={motionEnabled}
-                            waitlistStatus={wl?.status ?? null}
-                            onSelect={setSelectedEvent}
-                            onJoinWaitlist={handleJoinWaitlist}
-                            onAddSeats={handleAddSeats}
-                            onEdit={(item) =>
-                              setEditingEvent({ ...item, date_time: toDatetimeLocal(item.date_time) })
-                            }
-                            onDelete={requestDeleteEvent}
-                          />
-                        );
-                      })}
-                    </div>
-                  )}
-                </>
-              )}
+            </>
+          )}
 
               {activeTab === "tickets" && (
                 <section>
@@ -570,13 +609,57 @@ export default function App() {
                   onMotionChange={handleMotionChange}
                   onUpdateProfile={handleUpdateProfile}
                   onLogout={handleLogout}
-                  onSignIn={() => setAuthMode("login")}
+                  onSignIn={() => openAuth("login")}
                   onNotify={showNotice}
                 />
               )}
             </div>
           </main>
-        </div>
+
+      <AuthModal
+        key={authMode}
+        open={authModalOpen}
+        initialMode={authMode}
+        loading={authLoading}
+        colorMode={colorMode}
+        onClose={() => {
+          setAuthModalOpen(false);
+          setPendingIntent(null);
+        }}
+        onSubmit={handleAuthSubmit}
+      />
+
+      {offersOpen && (
+        <Modal title="Active StagePass Offers" onClose={() => setOffersOpen(false)}>
+          <div className="flex flex-col gap-3">
+            {(activePromos.length > 0
+              ? activePromos
+              : [{ code: "WELCOME20", discount_pct: 20, min_tickets: 1 }]
+            ).map((offer) => (
+              <div
+                key={offer.code}
+                className="flex items-center justify-between gap-3 rounded-2xl border border-lime-400/30 bg-lime-400/10 p-3.5"
+              >
+                <div>
+                  <span className="font-mono text-sm font-black text-lime-400">{offer.code}</span>
+                  <p className="text-xs text-slate-300">
+                    {offer.discount_pct}% OFF · Min {offer.min_tickets || 1} ticket(s)
+                  </p>
+                </div>
+                <Button
+                  size="sm"
+                  onClick={() => {
+                    navigator.clipboard?.writeText(offer.code).catch(() => {});
+                    showNotice("success", `Copied ${offer.code}! Apply it at checkout.`);
+                    setOffersOpen(false);
+                  }}
+                >
+                  Copy Code
+                </Button>
+              </div>
+            ))}
+          </div>
+        </Modal>
       )}
 
       {selectedPass && (

@@ -27,7 +27,6 @@ def list_events(
     limit: int | None = Query(default=None, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
 ):
     return event_service.list_all_events(db, limit=limit, offset=offset)
 
@@ -44,7 +43,6 @@ def search_events(
     limit: int | None = Query(default=None, ge=1, le=200),
     offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
-    _: User = Depends(get_current_user),
 ):
     return event_service.search_filtered_events(
         db=db,

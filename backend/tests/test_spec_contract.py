@@ -20,8 +20,9 @@ def _admin_and_user_headers():
         db.close()
 
 
-def test_events_require_auth_and_filter_past_events(client):
-    assert client.get("/api/events").status_code == 401
+def test_events_public_browse_and_filter_past_events(client):
+    assert client.get("/api/events").status_code == 200
+    assert client.post("/api/events/1/book", json={"tickets": 1}).status_code == 401
     ah, uh = _admin_and_user_headers()
     future_dt = (datetime.now(timezone.utc) + timedelta(days=5)).isoformat()
     past_dt = (datetime.now(timezone.utc) - timedelta(days=2)).isoformat()

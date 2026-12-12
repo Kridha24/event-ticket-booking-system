@@ -61,11 +61,20 @@ def test_regular_user_cannot_create_event(client):
     assert res.status_code == 403
 
 
-def test_list_events_requires_auth(client):
+def test_list_events_and_search_allow_public_browse(client):
     res = client.get("/api/events")
-    assert res.status_code == 401
-    return
-    assert len(res.json()) == 1
+    assert res.status_code == 200
+    assert isinstance(res.json(), list)
+
+    search_res = client.get("/api/events/search")
+    assert search_res.status_code == 200
+    assert isinstance(search_res.json(), list)
+
+    promos_res = client.get("/api/promos/active")
+    assert promos_res.status_code == 200
+    assert isinstance(promos_res.json(), list)
+
+    assert client.post("/api/events/1/book", json={"tickets": 1}).status_code == 401
 
 
 def test_admin_can_delete_event(client):

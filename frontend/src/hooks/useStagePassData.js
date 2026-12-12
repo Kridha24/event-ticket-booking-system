@@ -15,13 +15,10 @@ export function useStagePassData(token, user, showNotice) {
   const [analytics, setAnalytics] = useState(null);
   const [health, setHealth] = useState(null);
   const [promos, setPromos] = useState([]);
+  const [activePromos, setActivePromos] = useState([]);
   const [filters, setFilters] = useState(EMPTY_FILTERS);
 
   const loadEvents = useCallback(async () => {
-    if (!token) {
-      setEvents([]);
-      return;
-    }
     try {
       const data = hasActiveFilters(filters)
         ? await api.searchEvents(toSearchParams(filters))
@@ -30,7 +27,16 @@ export function useStagePassData(token, user, showNotice) {
     } catch (err) {
       showNotice("error", err.message);
     }
-  }, [token, filters, showNotice]);
+  }, [filters, showNotice]);
+
+  const loadActivePromos = useCallback(async () => {
+    try {
+      const list = await api.getActivePromos();
+      if (Array.isArray(list)) setActivePromos(list);
+    } catch {
+      // Non-blocking for guests
+    }
+  }, []);
 
   const loadBookings = useCallback(async () => {
     if (!token) return;
@@ -79,13 +85,16 @@ export function useStagePassData(token, user, showNotice) {
   }, [loadEvents]);
 
   useEffect(() => {
+    loadActivePromos();
+  }, [loadActivePromos]);
+
+  useEffect(() => {
     if (token && user) {
       loadBookings();
       if (user.role === "admin") {
         loadAdminData();
       }
     } else if (!token) {
-      setEvents([]);
       setBookings([]);
       setWaitlist([]);
       setAllBookings([]);
@@ -97,8 +106,8 @@ export function useStagePassData(token, user, showNotice) {
   }, [token, user, loadBookings, loadAdminData]);
 
   const refreshAll = useCallback(
-    () => Promise.all([loadEvents(), loadBookings(), loadAdminData()]),
-    [loadEvents, loadBookings, loadAdminData]
+    () => Promise.all([loadEvents(), loadActivePromos(), loadBookings(), loadAdminData()]),
+    [loadEvents, loadActivePromos, loadBookings, loadAdminData]
   );
 
   return {
@@ -110,6 +119,7 @@ export function useStagePassData(token, user, showNotice) {
     analytics,
     health,
     promos,
+    activePromos,
     filters,
     setFilters,
     loadEvents,
