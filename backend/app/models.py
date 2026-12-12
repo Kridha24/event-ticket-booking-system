@@ -72,6 +72,10 @@ class SeatHold(Base):
     expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
     released = Column(Boolean, default=False, nullable=False)
 
+    @property
+    def locked_until(self):
+        return self.expires_at
+
 
 class WaitlistEntry(Base):
     __tablename__ = "waitlist_entries"

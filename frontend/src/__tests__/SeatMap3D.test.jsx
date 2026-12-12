@@ -44,7 +44,7 @@ describe("SeatMap3D & E-Ticket Seat Sync", () => {
     const soldBtn = screen.getByRole("button", { name: "Seat RECLINER-A1 Sold" });
     expect(soldBtn.disabled).toBe(true);
 
-    const heldBtn = screen.getByRole("button", { name: "Seat RECLINER-A2 Held" });
+    const heldBtn = screen.getByRole("button", { name: "Seat RECLINER-A2 Locked" });
     expect(heldBtn.disabled).toBe(true);
 
     const selectedBtn = screen.getByRole("button", { name: "Seat RECLINER-A3" });

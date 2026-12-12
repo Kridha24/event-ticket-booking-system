@@ -101,7 +101,7 @@ export default function SeatMap3D({
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block size-3 rounded-xs bg-amber-400/80" />
-            Held
+            Locked
           </span>
           <span className="inline-flex items-center gap-1.5">
             <span className="inline-block size-3 rounded-xs bg-slate-600/50" />
@@ -208,7 +208,7 @@ export default function SeatMap3D({
                                 isSold
                                   ? `Seat ${label} Sold`
                                   : isHeld
-                                    ? `Seat ${label} Held`
+                                    ? `Seat ${label} Locked`
                                     : `Seat ${label}`
                               }
                               onMouseEnter={() =>

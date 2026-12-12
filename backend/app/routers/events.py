@@ -69,6 +69,26 @@ def get_event_seats(event_id: int, db: Session = Depends(get_db)):
     return booking_service.get_event_seats_layout(db, event_id)
 
 
+@router.post("/{event_id}/seats/lock", response_model=SeatHoldResponse, status_code=status.HTTP_201_CREATED)
+def lock_event_seats(
+    event_id: int,
+    payload: SeatHoldRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return booking_service.create_or_refresh_seat_hold(db, current_user, event_id, payload)
+
+
+@router.delete("/{event_id}/seats/lock", status_code=status.HTTP_204_NO_CONTENT)
+def unlock_event_seats(
+    event_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    booking_service.release_seat_hold(db, current_user, event_id)
+    return None
+
+
 @router.post("/{event_id}/hold", response_model=SeatHoldResponse, status_code=status.HTTP_201_CREATED)
 def hold_event_seats(
     event_id: int,

@@ -188,6 +188,7 @@ class SeatHoldRequest(BaseModel):
     tickets: StrictInt = Field(..., gt=0)
     tier_name: str | None = None
     seat_labels: list[str] = Field(default_factory=list)
+    ttl_seconds: StrictInt = Field(default=300, ge=30, le=900)
 
 
 class SeatHoldResponse(BaseModel):
@@ -198,6 +199,7 @@ class SeatHoldResponse(BaseModel):
     quantity: int
     seat_labels: list[str] = Field(default_factory=list)
     expires_at: datetime
+    locked_until: datetime | None = None
     released: bool
 
     model_config = ConfigDict(from_attributes=True)

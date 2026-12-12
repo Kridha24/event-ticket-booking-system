@@ -46,6 +46,15 @@ export default function EventDetailPage({
   const [submitting, setSubmitting] = useState(false);
   const [holdSecondsLeft, setHoldSecondsLeft] = useState(null);
 
+  const refreshSeatLayout = () => {
+    api
+      .getEventSeats?.(event.id)
+      ?.then((data) => {
+        if (data?.zones) setSeatLayout(data);
+      })
+      ?.catch(() => {});
+  };
+
   useEffect(() => {
     let cancelled = false;
     api
@@ -82,19 +91,20 @@ export default function EventDetailPage({
   useEffect(() => {
     if (!canBookSelection || !user) return undefined;
     let cancelled = false;
-    api
-      .createHold(event.id, {
-        tickets: qty,
-        ...(activeTier ? { tier_name: activeTier.name } : {}),
-        ...(selectedSeats.length > 0 ? { seat_labels: selectedSeats } : {}),
-      })
+    const lockFn = api.lockSeats ?? api.createHold;
+    lockFn(event.id, {
+      tickets: qty,
+      ...(activeTier ? { tier_name: activeTier.name } : {}),
+      ...(selectedSeats.length > 0 ? { seat_labels: selectedSeats } : {}),
+    })
       .then((res) => {
         if (cancelled || !res?.expires_at) return;
         const secs = Math.max(0, Math.floor((new Date(res.expires_at) - Date.now()) / 1000));
         setHoldSecondsLeft(secs);
       })
       .catch(() => {
-        // Ignore in offline/mocked unit-test environments
+        // Refresh seat map in case another user just locked one of these seats
+        refreshSeatLayout();
       });
 
     return () => {
@@ -113,7 +123,8 @@ export default function EventDetailPage({
   useEffect(() => {
     return () => {
       if (user) {
-        api.releaseHold(event.id).catch(() => {});
+        const unlockFn = api.unlockSeats ?? api.releaseHold;
+        unlockFn(event.id).catch(() => {});
       }
     };
   }, [event.id, user]);
@@ -156,14 +167,19 @@ export default function EventDetailPage({
   const handleConfirm = async () => {
     setSubmitting(true);
     try {
+      let ok = false;
       if (selectedSeats.length > 0) {
         const chosenTiers = [...new Set(selectedSeats.map((lbl) => seatZoneMap[lbl]?.tier_name).filter(Boolean))];
         const singleTier = chosenTiers.length === 1 && tiers.some((t) => t.name === chosenTiers[0]) ? chosenTiers[0] : null;
-        await onBook(event, qty, promo.trim(), singleTier, selectedSeats);
+        ok = await onBook(event, qty, promo.trim(), singleTier, selectedSeats);
       } else if (activeTier) {
-        await onBook(event, qty, promo.trim(), activeTier.name);
+        ok = await onBook(event, qty, promo.trim(), activeTier.name);
       } else {
-        await onBook(event, qty, promo.trim());
+        ok = await onBook(event, qty, promo.trim());
+      }
+      if (ok === false) {
+        setSelectedSeats([]);
+        refreshSeatLayout();
       }
     } finally {
       setSubmitting(false);

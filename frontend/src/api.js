@@ -85,6 +85,13 @@ export const api = {
     }),
   releaseHold: (eventId) =>
     request(`/api/events/${eventId}/hold`, { method: "DELETE" }),
+  lockSeats: (eventId, payload) =>
+    request(`/api/events/${eventId}/seats/lock`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  unlockSeats: (eventId) =>
+    request(`/api/events/${eventId}/seats/lock`, { method: "DELETE" }),
   joinWaitlist: (eventId, tickets = 1) =>
     request(`/api/events/${eventId}/waitlist`, {
       method: "POST",

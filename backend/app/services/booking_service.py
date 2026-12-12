@@ -330,7 +330,7 @@ def create_or_refresh_seat_hold(
         tier_name=resolved_tier,
         quantity=payload.tickets,
         seat_labels=normalized_seats,
-        expires_at=datetime.now(timezone.utc) + timedelta(minutes=5),
+        expires_at=datetime.now(timezone.utc) + timedelta(seconds=payload.ttl_seconds),
         released=False,
     )
     db.add(hold)
