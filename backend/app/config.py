@@ -9,6 +9,7 @@ class Settings(BaseSettings):
     access_token_expire_minutes: int = 60
     cors_origins: str = "http://localhost:5173,http://127.0.0.1:5173"
     auth_rate_limit_per_minute: int = 60
+    skip_create_all: bool = False
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

@@ -9,24 +9,19 @@ import EventCard from "./components/EventCard";
 import EventDetailPage from "./components/EventDetailPage";
 import EventFilters from "./components/EventFilters";
 import EventFormFields, { EMPTY_EVENT_FORM } from "./components/EventFormFields";
+import HostAndPromoPage from "./components/HostAndPromoPage";
 import SettingsPage from "./components/SettingsPage";
 import Sidebar from "./components/Sidebar";
 import WelcomeBanner from "./components/WelcomeBanner";
 import Button from "./components/ui/Button";
-import { TextField } from "./components/ui/Field";
-import { EmptyState, Panel, SectionHeader, Toast } from "./components/ui/Layout";
+import ConfirmModal from "./components/ui/ConfirmModal";
+import { EmptyState, SectionHeader, Toast } from "./components/ui/Layout";
 import Modal from "./components/ui/Modal";
-import { TOKEN_KEY, parseJwt } from "./lib/auth";
+import { useAuth } from "./hooks/useAuth";
+import { useStagePassData } from "./hooks/useStagePassData";
 import { toDatetimeLocal, toEventPayload } from "./lib/events";
-import { EMPTY_FILTERS, hasActiveFilters, toSearchParams } from "./lib/filters";
 
 export default function App() {
-  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY) || "");
-  const [user, setUser] = useState(() => {
-    const saved = localStorage.getItem(TOKEN_KEY);
-    return saved ? parseJwt(saved) : null;
-  });
-
   const [theme, setTheme] = useState(() => localStorage.getItem("stagepass_theme") || "aurora");
   const [colorMode, setColorMode] = useState(
     () => localStorage.getItem("stagepass_color_mode") || "dark"
@@ -38,27 +33,59 @@ export default function App() {
     () => localStorage.getItem("stagepass_ticket_layout") || "horizontal"
   );
 
-  const [events, setEvents] = useState([]);
-  const [bookings, setBookings] = useState([]);
-  const [allBookings, setAllBookings] = useState([]);
-  const [usersList, setUsersList] = useState([]);
-  const [analytics, setAnalytics] = useState(null);
-  const [health, setHealth] = useState(null);
-  const [promos, setPromos] = useState([]);
-
-  const [activeTab, setActiveTab] = useState(() =>
-    user?.role === "admin" ? "analytics" : "discover"
-  );
-  const [authMode, setAuthMode] = useState("login");
-  const [filters, setFilters] = useState(EMPTY_FILTERS);
+  const [activeTab, setActiveTab] = useState("discover");
   const [loading, setLoading] = useState(false);
-
   const [editingEvent, setEditingEvent] = useState(null);
   const [selectedEvent, setSelectedEvent] = useState(null);
   const [selectedPass, setSelectedPass] = useState(null);
+  const [confirmAction, setConfirmAction] = useState(null);
   const [eventForm, setEventForm] = useState(EMPTY_EVENT_FORM);
   const [promoForm, setPromoForm] = useState({ code: "", discount_pct: "20", max_uses: "25" });
   const [notice, setNotice] = useState({ type: "", text: "" });
+
+  const showNotice = useCallback((type, text) => {
+    setNotice({ type, text });
+    setTimeout(() => setNotice({ type: "", text: "" }), 4000);
+  }, []);
+
+  const {
+    token,
+    user,
+    authMode,
+    setAuthMode,
+    authLoading,
+    handleAuthSubmit,
+    handleUpdateProfile,
+    handleLogout: rawLogout,
+  } = useAuth(showNotice, (decoded) => {
+    setActiveTab(decoded?.role === "admin" ? "analytics" : "discover");
+  });
+
+  const {
+    events,
+    bookings,
+    allBookings,
+    usersList,
+    analytics,
+    health,
+    promos,
+    filters,
+    setFilters,
+    loadAdminData,
+    refreshAll,
+  } = useStagePassData(token, user, showNotice);
+
+  useEffect(() => {
+    if (user?.role === "admin" && activeTab === "discover" && !selectedEvent) {
+      setActiveTab("analytics");
+    } else if (!user && activeTab !== "discover" && activeTab !== "settings") {
+      setActiveTab("discover");
+    }
+  }, [user?.role]); // eslint-disable-line react-hooks/exhaustive-deps
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", colorMode);
+  }, [colorMode]);
 
   const handleThemeChange = (nextTheme) => {
     setTheme(nextTheme);
@@ -70,10 +97,6 @@ export default function App() {
     localStorage.setItem("stagepass_color_mode", nextMode);
   };
 
-  useEffect(() => {
-    document.documentElement.setAttribute("data-theme", colorMode);
-  }, [colorMode]);
-
   const handleMotionChange = (nextMotion) => {
     setMotionEnabled(nextMotion);
     localStorage.setItem("stagepass_motion", String(nextMotion));
@@ -84,141 +107,16 @@ export default function App() {
     localStorage.setItem("stagepass_ticket_layout", nextLayout);
   };
 
-  const showNotice = useCallback((type, text) => {
-    setNotice({ type, text });
-    setTimeout(() => setNotice({ type: "", text: "" }), 4000);
-  }, []);
-
-  const openAuthPage = useCallback((mode = "signup") => {
-    setAuthMode(mode);
-    setActiveTab("auth");
-  }, []);
-
-  const loadEvents = useCallback(async () => {
-    if (!token) {
-      setEvents([]);
-      return;
-    }
-    try {
-      const data = hasActiveFilters(filters)
-        ? await api.searchEvents(toSearchParams(filters))
-        : await api.getEvents();
-      setEvents(data);
-    } catch (err) {
-      showNotice("error", err.message);
-    }
-  }, [token, filters, showNotice]);
-
-  const loadBookings = useCallback(async () => {
-    if (!token) return;
-    try {
-      setBookings(await api.getMyBookings());
-    } catch {
-      setBookings([]);
-    }
-  }, [token]);
-
-  const loadAdminData = useCallback(async () => {
-    if (!token || user?.role !== "admin") return;
-    try {
-      const [aData, pData, hData, bData, uData] = await Promise.all([
-        api.getAnalytics(),
-        api.getPromos(),
-        api.getHealth().catch(() => null),
-        api.getAllBookings().catch(() => []),
-        api.getUsers().catch(() => []),
-      ]);
-      setAnalytics(aData);
-      setPromos(pData);
-      setHealth(hData);
-      setAllBookings(bData);
-      setUsersList(uData);
-    } catch {
-      setAnalytics(null);
-      setPromos([]);
-      setHealth(null);
-      setAllBookings([]);
-      setUsersList([]);
-    }
-  }, [token, user?.role]);
-
-  useEffect(() => {
-    const onExpired = () => {
-      setToken("");
-      openAuthPage("login");
-    };
-    window.addEventListener("auth-expired", onExpired);
-    return () => window.removeEventListener("auth-expired", onExpired);
-  }, [openAuthPage]);
-
-  useEffect(() => {
-    const timer = setTimeout(() => {
-      loadEvents();
-    }, 250);
-    return () => clearTimeout(timer);
-  }, [loadEvents]);
-
-  useEffect(() => {
-    if (token) {
-      const decoded = parseJwt(token);
-      setUser(decoded);
-      loadBookings();
-      if (decoded?.role === "admin") {
-        api.getAnalytics().then(setAnalytics).catch(() => setAnalytics(null));
-        api.getPromos().then(setPromos).catch(() => setPromos([]));
-        api.getHealth().then(setHealth).catch(() => setHealth(null));
-        api.getAllBookings().then(setAllBookings).catch(() => setAllBookings([]));
-        api.getUsers().then(setUsersList).catch(() => setUsersList([]));
-      }
-    } else {
-      setUser(null);
-      setEvents([]);
-      setBookings([]);
-      setAllBookings([]);
-      setUsersList([]);
-      setAnalytics(null);
-      setHealth(null);
-      setPromos([]);
-      setActiveTab((prev) =>
-        prev === "discover" || prev === "auth" || prev === "settings" ? prev : "discover"
-      );
-    }
-  }, [token, loadBookings]);
+  const handleLogout = () => {
+    rawLogout();
+    setSelectedEvent(null);
+    setActiveTab("discover");
+  };
 
   const activeBookingsCount = useMemo(
     () => bookings.filter((b) => b.status === "confirmed").length,
     [bookings]
   );
-
-  const handleAuthSubmit = async (mode, form) => {
-    setLoading(true);
-    try {
-      if (mode === "signup") {
-        await api.register(form);
-        showNotice("success", "Account created! Signing you in...");
-      }
-      const res = await api.login({ email: form.email, password: form.password });
-      localStorage.setItem(TOKEN_KEY, res.access_token);
-      const decoded = parseJwt(res.access_token);
-      setToken(res.access_token);
-      setActiveTab(decoded?.role === "admin" ? "analytics" : "discover");
-      if (mode === "login") {
-        showNotice("success", "Welcome back to StagePass!");
-      }
-    } catch (err) {
-      showNotice("error", err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleLogout = () => {
-    localStorage.removeItem(TOKEN_KEY);
-    setToken("");
-    setAuthMode("login");
-    setActiveTab("discover");
-    showNotice("success", "Signed out.");
-  };
 
   const handleCreateEvent = async (e) => {
     e.preventDefault();
@@ -226,7 +124,7 @@ export default function App() {
     try {
       await api.createEvent(toEventPayload(eventForm));
       setEventForm(EMPTY_EVENT_FORM);
-      await Promise.all([loadEvents(), loadAdminData()]);
+      await refreshAll();
       setActiveTab("discover");
       showNotice("success", "Event published live.");
     } catch (err) {
@@ -243,7 +141,7 @@ export default function App() {
     try {
       await api.updateEvent(editingEvent.id, toEventPayload(editingEvent));
       setEditingEvent(null);
-      await Promise.all([loadEvents(), loadAdminData()]);
+      await refreshAll();
       showNotice("success", "Event updated.");
     } catch (err) {
       showNotice("error", err.message);
@@ -259,7 +157,7 @@ export default function App() {
     }
     try {
       await api.addSeats(eventId, seatsToAdd);
-      await Promise.all([loadEvents(), loadAdminData()]);
+      await refreshAll();
       showNotice("success", `Added ${seatsToAdd} seat(s).`);
       return true;
     } catch (err) {
@@ -268,14 +166,17 @@ export default function App() {
     }
   };
 
-  const handleDeleteEvent = async (ev) => {
-    try {
-      await api.deleteEvent(ev.id);
-      await Promise.all([loadEvents(), loadAdminData()]);
-      showNotice("success", "Event deleted.");
-    } catch (err) {
-      showNotice("error", err.message);
-    }
+  const requestDeleteEvent = (ev) => {
+    setConfirmAction({
+      title: `Delete "${ev.name}"?`,
+      message: `This will permanently remove ${ev.event_code}. Events with active confirmed bookings cannot be deleted.`,
+      confirmLabel: "Delete Event",
+      onConfirm: async () => {
+        await api.deleteEvent(ev.id);
+        await refreshAll();
+        showNotice("success", "Event deleted.");
+      },
+    });
   };
 
   const handleCreatePromo = async (e) => {
@@ -297,31 +198,37 @@ export default function App() {
     }
   };
 
-  const handleUpdateProfile = async (name) => {
+  const handleTogglePromo = async (promoId, isActive) => {
     try {
-      const res = await api.updateProfile({ name });
-      localStorage.setItem(TOKEN_KEY, res.access_token);
-      setToken(res.access_token);
-      showNotice("success", "Profile updated!");
-      return true;
+      await api.togglePromo(promoId, isActive);
+      await loadAdminData();
+      showNotice("success", isActive ? "Promo activated." : "Promo paused.");
     } catch (err) {
       showNotice("error", err.message);
-      return false;
     }
   };
 
+  const requestDeletePromo = (promo) => {
+    setConfirmAction({
+      title: `Delete promo "${promo.code}"?`,
+      message: "Customers will no longer be able to apply this coupon at checkout.",
+      confirmLabel: "Delete Promo",
+      onConfirm: async () => {
+        await api.deletePromo(promo.id);
+        await loadAdminData();
+        showNotice("success", "Promo deleted.");
+      },
+    });
+  };
+
   const handleBook = async (event, qty, promo) => {
-    if (!user) {
-      openAuthPage("signup");
-      return false;
-    }
     try {
       await api.bookTickets({
         event_id: event.id,
         tickets: qty,
         ...(promo ? { promo_code: promo } : {}),
       });
-      await Promise.all([loadEvents(), loadBookings(), loadAdminData()]);
+      await refreshAll();
       setSelectedEvent(null);
       setActiveTab("tickets");
       showNotice("success", `Confirmed ${qty} ticket(s)! View your pass in My Bookings.`);
@@ -332,13 +239,29 @@ export default function App() {
     }
   };
 
-  const handleCancelBooking = async (booking) => {
+  const requestCancelBooking = (booking) => {
+    setConfirmAction({
+      title: `Cancel Booking #${booking.id}?`,
+      message: `Your ${booking.tickets} ticket(s) will be released back to available inventory.`,
+      confirmLabel: "Yes, Cancel Booking",
+      onConfirm: async () => {
+        await api.cancelBooking(booking.id);
+        await refreshAll();
+        showNotice("success", "Booking cancelled and seats restored.");
+      },
+    });
+  };
+
+  const executeConfirmedAction = async () => {
+    if (!confirmAction) return;
+    setLoading(true);
     try {
-      await api.cancelBooking(booking.id);
-      await Promise.all([loadEvents(), loadBookings(), loadAdminData()]);
-      showNotice("success", "Booking cancelled and seats restored.");
+      await confirmAction.onConfirm();
+      setConfirmAction(null);
     } catch (err) {
       showNotice("error", err.message);
+    } finally {
+      setLoading(false);
     }
   };
 
@@ -353,7 +276,7 @@ export default function App() {
         <AuthPage
           key={authMode}
           initialMode={authMode}
-          loading={loading}
+          loading={authLoading}
           onSubmit={handleAuthSubmit}
         />
       ) : (
@@ -371,8 +294,8 @@ export default function App() {
             onToggleColorMode={() =>
               handleColorModeChange(colorMode === "dark" ? "light" : "dark")
             }
-            onSignIn={() => openAuthPage("login")}
-            onSignUp={() => openAuthPage("signup")}
+            onSignIn={() => setAuthMode("login")}
+            onSignUp={() => setAuthMode("signup")}
             onLogout={handleLogout}
           />
 
@@ -419,7 +342,7 @@ export default function App() {
                           onEdit={(item) =>
                             setEditingEvent({ ...item, date_time: toDatetimeLocal(item.date_time) })
                           }
-                          onDelete={handleDeleteEvent}
+                          onDelete={requestDeleteEvent}
                         />
                       ))}
                     </div>
@@ -427,7 +350,7 @@ export default function App() {
                 </>
               )}
 
-              {activeTab === "tickets" && user && (
+              {activeTab === "tickets" && (
                 <section>
                   <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
                     <SectionHeader
@@ -486,7 +409,7 @@ export default function App() {
                           booking={b}
                           now={now}
                           layout={ticketLayout}
-                          onCancel={handleCancelBooking}
+                          onCancel={requestCancelBooking}
                           onViewPass={setSelectedPass}
                         />
                       ))}
@@ -511,76 +434,19 @@ export default function App() {
               )}
 
               {activeTab === "admin" && user?.role === "admin" && (
-                <section className="max-w-3xl">
-                  <SectionHeader
-                    title="Host a New Event"
-                    subtitle="Published events immediately appear in the live marketplace."
-                  />
-
-                  <Panel as="form" onSubmit={handleCreateEvent} className="flex flex-col gap-4">
-                    <EventFormFields value={eventForm} onChange={setEventForm} />
-                    <div className="mt-1.5 flex justify-end gap-2.5">
-                      <Button variant="ghost" onClick={() => setActiveTab("discover")}>
-                        Cancel
-                      </Button>
-                      <Button type="submit" disabled={loading}>
-                        {loading ? "Publishing..." : "Publish Event"}
-                      </Button>
-                    </div>
-                  </Panel>
-
-                  <SectionHeader
-                    className="mt-9"
-                    title="Manage Promo Codes"
-                    subtitle="Create percentage discount coupons for checkout."
-                  />
-
-                  <Panel as="form" onSubmit={handleCreatePromo} className="flex flex-col gap-4">
-                    <div className="grid gap-3.5 sm:grid-cols-3">
-                      <TextField
-                        label="Code"
-                        placeholder="FESTIVE25"
-                        required
-                        value={promoForm.code}
-                        onChange={(e) => setPromoForm({ ...promoForm, code: e.target.value })}
-                      />
-                      <TextField
-                        label="Discount (%)"
-                        type="number"
-                        min="1"
-                        max="100"
-                        required
-                        value={promoForm.discount_pct}
-                        onChange={(e) => setPromoForm({ ...promoForm, discount_pct: e.target.value })}
-                      />
-                      <TextField
-                        label="Max Uses"
-                        type="number"
-                        min="1"
-                        required
-                        value={promoForm.max_uses}
-                        onChange={(e) => setPromoForm({ ...promoForm, max_uses: e.target.value })}
-                      />
-                    </div>
-                    <div className="flex justify-end">
-                      <Button type="submit" disabled={loading}>
-                        Create Promo Code
-                      </Button>
-                    </div>
-                    {promos.length > 0 && (
-                      <div className="mt-2 divide-y divide-white/10 text-[13px]">
-                        {promos.map((p) => (
-                          <div key={p.id} className="flex justify-between py-2">
-                            <code className="font-mono text-purple-300">{p.code}</code>
-                            <span className="text-slate-300">
-                              {p.discount_pct}% OFF · Used {p.used_count}/{p.max_uses}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    )}
-                  </Panel>
-                </section>
+                <HostAndPromoPage
+                  eventForm={eventForm}
+                  onEventFormChange={setEventForm}
+                  onCreateEvent={handleCreateEvent}
+                  promoForm={promoForm}
+                  onPromoFormChange={setPromoForm}
+                  onCreatePromo={handleCreatePromo}
+                  promos={promos}
+                  onTogglePromo={handleTogglePromo}
+                  onDeletePromo={requestDeletePromo}
+                  onCancel={() => setActiveTab("discover")}
+                  loading={loading}
+                />
               )}
 
               {activeTab === "settings" && (
@@ -595,7 +461,7 @@ export default function App() {
                   onMotionChange={handleMotionChange}
                   onUpdateProfile={handleUpdateProfile}
                   onLogout={handleLogout}
-                  onSignIn={() => openAuthPage("login")}
+                  onSignIn={() => setAuthMode("login")}
                   onNotify={showNotice}
                 />
               )}
@@ -609,6 +475,17 @@ export default function App() {
           booking={selectedPass}
           holder={user?.sub}
           onClose={() => setSelectedPass(null)}
+        />
+      )}
+
+      {confirmAction && (
+        <ConfirmModal
+          title={confirmAction.title}
+          message={confirmAction.message}
+          confirmLabel={confirmAction.confirmLabel}
+          loading={loading}
+          onConfirm={executeConfirmedAction}
+          onClose={() => setConfirmAction(null)}
         />
       )}
 

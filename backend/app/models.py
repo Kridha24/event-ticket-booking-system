@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, Numeric, String, UniqueConstraint
+from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, Numeric, String, UniqueConstraint
 from sqlalchemy.orm import relationship
 from app.database import Base
 
@@ -39,6 +39,7 @@ class PromoCode(Base):
     discount_pct = Column(Float, nullable=False)
     max_uses = Column(Integer, nullable=False)
     used_count = Column(Integer, default=0, nullable=False)
+    is_active = Column(Boolean, default=True, nullable=False)
 
 
 class Booking(Base):

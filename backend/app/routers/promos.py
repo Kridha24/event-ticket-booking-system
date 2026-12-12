@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import PromoCode, User
-from app.schemas import PromoCreate, PromoResponse
+from app.schemas import PromoCreate, PromoResponse, PromoToggleRequest
 from app.security import require_admin
 
 router = APIRouter(prefix="/api/promos", tags=["Promos"])
@@ -38,3 +38,33 @@ def create_promo(
     db.commit()
     db.refresh(promo)
     return promo
+
+
+@router.patch("/{promo_id}", response_model=PromoResponse)
+def toggle_promo(
+    promo_id: int,
+    payload: PromoToggleRequest,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    promo = db.query(PromoCode).filter(PromoCode.id == promo_id).first()
+    if not promo:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Promo code not found")
+    promo.is_active = payload.is_active
+    db.commit()
+    db.refresh(promo)
+    return promo
+
+
+@router.delete("/{promo_id}", status_code=status.HTTP_204_NO_CONTENT)
+def delete_promo(
+    promo_id: int,
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    promo = db.query(PromoCode).filter(PromoCode.id == promo_id).first()
+    if not promo:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Promo code not found")
+    db.delete(promo)
+    db.commit()
+    return None

@@ -16,7 +16,8 @@ logging.basicConfig(
 )
 logger = logging.getLogger("stagepass.api")
 
-Base.metadata.create_all(bind=engine)
+if not settings.skip_create_all:
+    Base.metadata.create_all(bind=engine)
 
 app = FastAPI(title="Event Ticket Booking System")
 

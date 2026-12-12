@@ -65,4 +65,7 @@ export const api = {
   cancelBooking: (id) => request(`/api/bookings/${id}/cancel`, { method: "POST" }),
   getPromos: () => request("/api/promos"),
   createPromo: (payload) => request("/api/promos", { method: "POST", body: JSON.stringify(payload) }),
+  togglePromo: (id, is_active) =>
+    request(`/api/promos/${id}`, { method: "PATCH", body: JSON.stringify({ is_active }) }),
+  deletePromo: (id) => request(`/api/promos/${id}`, { method: "DELETE" }),
 };

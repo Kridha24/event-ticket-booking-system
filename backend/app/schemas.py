@@ -86,8 +86,13 @@ class PromoResponse(BaseModel):
     discount_pct: float
     max_uses: int
     used_count: int
+    is_active: bool = True
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class PromoToggleRequest(BaseModel):
+    is_active: bool
 
 
 class EventBookRequest(BaseModel):
