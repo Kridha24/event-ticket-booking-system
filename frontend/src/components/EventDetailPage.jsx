@@ -267,13 +267,25 @@ export default function EventDetailPage({
                       {selectedSeats.join(", ")}
                     </span>
                   </div>
-                  <Button
-                    size="sm"
-                    disabled={!canBookSelection || submitting}
-                    onClick={handleConfirm}
-                  >
-                    Proceed to Instant Checkout · {formatINR(estTotal)} →
-                  </Button>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="ghost"
+                      size="sm"
+                      onClick={() => {
+                        setSelectedSeats([]);
+                        setQty(1);
+                      }}
+                    >
+                      Clear seats
+                    </Button>
+                    <Button
+                      size="sm"
+                      disabled={!canBookSelection || submitting}
+                      onClick={handleConfirm}
+                    >
+                      Proceed to Instant Checkout · {formatINR(estTotal)} →
+                    </Button>
+                  </div>
                 </div>
               )}
             </div>
