@@ -1,130 +1,80 @@
-import TicketQrSvg from "./components/TicketQrSvg";
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "./api";
-import "./App.css";
-
-function parseJwt(token) {
-  try {
-    const payload = JSON.parse(atob(token.split(".")[1]));
-    if (payload.exp && payload.exp * 1000 < Date.now()) {
-      localStorage.removeItem("token");
-      return null;
-    }
-    return payload;
-  } catch {
-    return null;
-  }
-}
-
-function toDatetimeLocal(isoString) {
-  if (!isoString) return "";
-  const d = new Date(isoString);
-  const pad = (n) => String(n).padStart(2, "0");
-  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
-    d.getHours()
-  )}:${pad(d.getMinutes())}`;
-}
-
-function getPasswordStrength(pw) {
-  if (!pw) return { score: 0, label: "", color: "#e2e8f0" };
-  let score = 0;
-  if (pw.length >= 6) score += 1;
-  if (pw.length >= 8 && /[A-Z]/.test(pw)) score += 1;
-  if (/[0-9]/.test(pw) && /[^A-Za-z0-9]/.test(pw)) score += 1;
-  if (score === 1) return { score: 35, label: "Weak", color: "#ef4444" };
-  if (score === 2) return { score: 70, label: "Good", color: "#f59e0b" };
-  return { score: 100, label: "Strong", color: "#10b981" };
-}
-
-
-const CATEGORIES = ["All", "Concert", "Tech", "Comedy", "Sports"];
+import AuthPage from "./components/AuthPage";
+import BookingCard from "./components/BookingCard";
+import ETicketModal from "./components/ETicketModal";
+import EventCard from "./components/EventCard";
+import EventFilters from "./components/EventFilters";
+import EventFormFields, { EMPTY_EVENT_FORM } from "./components/EventFormFields";
+import Navbar from "./components/Navbar";
+import Button from "./components/ui/Button";
+import { TextField } from "./components/ui/Field";
+import { EmptyState, Panel, SectionHeader, Toast } from "./components/ui/Layout";
+import Modal from "./components/ui/Modal";
+import { TOKEN_KEY, parseJwt } from "./lib/auth";
+import { toDatetimeLocal, toEventPayload } from "./lib/events";
+import { EMPTY_FILTERS, hasActiveFilters, toSearchParams } from "./lib/filters";
+import { formatINR } from "./lib/format";
 
 export default function App() {
-  const [token, setToken] = useState(() => localStorage.getItem("token") || "");
-  const [user, setUser] = useState(() =>
-    localStorage.getItem("token") ? parseJwt(localStorage.getItem("token")) : null
-  );
+  const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY) || "");
+  const [user, setUser] = useState(() => {
+    const saved = localStorage.getItem(TOKEN_KEY);
+    return saved ? parseJwt(saved) : null;
+  });
+
   const [events, setEvents] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [analytics, setAnalytics] = useState(null);
   const [promos, setPromos] = useState([]);
-  const [ticketCounts, setTicketCounts] = useState({});
-  const [promoInputs, setPromoInputs] = useState({});
 
   const [activeTab, setActiveTab] = useState("discover"); // discover | tickets | admin | analytics | auth
-  const [authMode, setAuthMode] = useState("signup"); // signup | login
-  const [showPassword, setShowPassword] = useState(false);
-
-  const [selectedCategory, setSelectedCategory] = useState("All");
-  const [searchQuery, setSearchQuery] = useState("");
-  const [venueQuery, setVenueQuery] = useState("");
-  const [maxPrice, setMaxPrice] = useState("");
+  const [authMode, setAuthMode] = useState("signup");
+  const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [loading, setLoading] = useState(false);
 
   const [editingEvent, setEditingEvent] = useState(null);
   const [selectedPass, setSelectedPass] = useState(null);
-  const [seatInputs, setSeatInputs] = useState({});
-
-  const [authForm, setAuthForm] = useState({ name: "", email: "", password: "" });
+  const [eventForm, setEventForm] = useState(EMPTY_EVENT_FORM);
   const [promoForm, setPromoForm] = useState({ code: "", discount_pct: "20", max_uses: "25" });
-  const [eventForm, setEventForm] = useState({
-    event_code: "",
-    name: "",
-    venue: "",
-    category: "Concert",
-    date_time: "",
-    ticket_price: "",
-    seats_available: "",
-  });
   const [notice, setNotice] = useState({ type: "", text: "" });
 
-  const showNotice = (type, text) => {
+  const showNotice = useCallback((type, text) => {
     setNotice({ type, text });
     setTimeout(() => setNotice({ type: "", text: "" }), 4000);
-  };
+  }, []);
 
-  const openAuthPage = (mode = "signup") => {
+  const openAuthPage = useCallback((mode = "signup") => {
     setAuthMode(mode);
-    setShowPassword(false);
     setActiveTab("auth");
-  };
+  }, []);
 
-  const loadEvents = async (overrides = {}) => {
+  const loadEvents = useCallback(async () => {
+    if (!token) {
+      setEvents([]);
+      return;
+    }
     try {
-      const cat = overrides.category ?? selectedCategory;
-      const q = overrides.q ?? searchQuery;
-      const v = overrides.venue ?? venueQuery;
-      const price = overrides.maxPrice ?? maxPrice;
-
-      const hasFilters =
-        (cat && cat !== "All") || q.trim() !== "" || v.trim() !== "" || price !== "";
-
-      const data = hasFilters
-        ? await api.searchEvents({
-            category: cat !== "All" ? cat : undefined,
-            name: q.trim() || undefined,
-            venue: v.trim() || undefined,
-            max_price: price !== "" ? Number(price) : undefined,
-          })
+      const data = hasActiveFilters(filters)
+        ? await api.searchEvents(toSearchParams(filters))
         : await api.getEvents();
       setEvents(data);
     } catch (err) {
       showNotice("error", err.message);
     }
-  };
+  }, [token, filters, showNotice]);
 
-  const loadBookings = async () => {
+  const loadBookings = useCallback(async () => {
     if (!token) return;
     try {
-      const data = await api.getMyBookings();
-      setBookings(data);
+      setBookings(await api.getMyBookings());
     } catch {
       setBookings([]);
     }
-  };
+  }, [token]);
 
-  const loadAdminData = async () => {
-    if (!token) return;
+  const loadAdminData = useCallback(async () => {
+    if (!token || user?.role !== "admin") return;
     try {
       const [aData, pData] = await Promise.all([api.getAnalytics(), api.getPromos()]);
       setAnalytics(aData);
@@ -133,7 +83,7 @@ export default function App() {
       setAnalytics(null);
       setPromos([]);
     }
-  };
+  }, [token, user?.role]);
 
   useEffect(() => {
     const onExpired = () => {
@@ -142,14 +92,14 @@ export default function App() {
     };
     window.addEventListener("auth-expired", onExpired);
     return () => window.removeEventListener("auth-expired", onExpired);
-  }, []);
+  }, [openAuthPage]);
 
   useEffect(() => {
     const timer = setTimeout(() => {
       loadEvents();
     }, 250);
     return () => clearTimeout(timer);
-  }, [selectedCategory, searchQuery, venueQuery, maxPrice]);
+  }, [loadEvents]);
 
   useEffect(() => {
     if (token) {
@@ -157,53 +107,42 @@ export default function App() {
       setUser(decoded);
       loadBookings();
       if (decoded?.role === "admin") {
-        loadAdminData();
+        api
+          .getAnalytics()
+          .then(setAnalytics)
+          .catch(() => setAnalytics(null));
+        api
+          .getPromos()
+          .then(setPromos)
+          .catch(() => setPromos([]));
       }
     } else {
       setUser(null);
+      setEvents([]);
       setBookings([]);
       setAnalytics(null);
       setPromos([]);
-      if (activeTab !== "discover" && activeTab !== "auth") {
-        setActiveTab("discover");
-      }
+      setActiveTab((prev) => (prev === "discover" || prev === "auth" ? prev : "discover"));
     }
-  }, [token]);
+  }, [token, loadBookings]);
 
   const activeBookingsCount = useMemo(
     () => bookings.filter((b) => b.status === "confirmed").length,
     [bookings]
   );
 
-  const pwStrength = useMemo(
-    () => getPasswordStrength(authForm.password),
-    [authForm.password]
-  );
-
-  const handleAuthSubmit = async (e) => {
-    e.preventDefault();
+  const handleAuthSubmit = async (mode, form) => {
     setLoading(true);
     try {
-      if (authMode === "signup") {
-        await api.register(authForm);
+      if (mode === "signup") {
+        await api.register(form);
         showNotice("success", "Account created! Signing you in...");
-        const res = await api.login({
-          email: authForm.email,
-          password: authForm.password,
-        });
-        localStorage.setItem("token", res.access_token);
-        setToken(res.access_token);
-        setAuthForm({ name: "", email: "", password: "" });
-        setActiveTab("discover");
-      } else {
-        const res = await api.login({
-          email: authForm.email,
-          password: authForm.password,
-        });
-        localStorage.setItem("token", res.access_token);
-        setToken(res.access_token);
-        setAuthForm({ name: "", email: "", password: "" });
-        setActiveTab("discover");
+      }
+      const res = await api.login({ email: form.email, password: form.password });
+      localStorage.setItem(TOKEN_KEY, res.access_token);
+      setToken(res.access_token);
+      setActiveTab("discover");
+      if (mode === "login") {
         showNotice("success", "Welcome back to StagePass!");
       }
     } catch (err) {
@@ -214,7 +153,7 @@ export default function App() {
   };
 
   const handleLogout = () => {
-    localStorage.removeItem("token");
+    localStorage.removeItem(TOKEN_KEY);
     setToken("");
     setActiveTab("discover");
     showNotice("success", "Signed out.");
@@ -224,21 +163,8 @@ export default function App() {
     e.preventDefault();
     setLoading(true);
     try {
-      await api.createEvent({
-        ...eventForm,
-        date_time: new Date(eventForm.date_time).toISOString(),
-        ticket_price: Number(eventForm.ticket_price),
-        seats_available: Number(eventForm.seats_available),
-      });
-      setEventForm({
-        event_code: "",
-        name: "",
-        venue: "",
-        category: "Concert",
-        date_time: "",
-        ticket_price: "",
-        seats_available: "",
-      });
+      await api.createEvent(toEventPayload(eventForm));
+      setEventForm(EMPTY_EVENT_FORM);
       await Promise.all([loadEvents(), loadAdminData()]);
       setActiveTab("discover");
       showNotice("success", "Event published live.");
@@ -246,6 +172,48 @@ export default function App() {
       showNotice("error", err.message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleUpdateEvent = async (e) => {
+    e.preventDefault();
+    if (!editingEvent) return;
+    setLoading(true);
+    try {
+      await api.updateEvent(editingEvent.id, toEventPayload(editingEvent));
+      setEditingEvent(null);
+      await Promise.all([loadEvents(), loadAdminData()]);
+      showNotice("success", "Event updated.");
+    } catch (err) {
+      showNotice("error", err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAddSeats = async (eventId, seatsToAdd) => {
+    if (!Number.isInteger(seatsToAdd) || seatsToAdd <= 0) {
+      showNotice("error", "Enter a positive whole number of seats.");
+      return false;
+    }
+    try {
+      await api.addSeats(eventId, seatsToAdd);
+      await Promise.all([loadEvents(), loadAdminData()]);
+      showNotice("success", `Added ${seatsToAdd} seat(s).`);
+      return true;
+    } catch (err) {
+      showNotice("error", err.message);
+      return false;
+    }
+  };
+
+  const handleDeleteEvent = async (ev) => {
+    try {
+      await api.deleteEvent(ev.id);
+      await Promise.all([loadEvents(), loadAdminData()]);
+      showNotice("success", "Event deleted.");
+    } catch (err) {
+      showNotice("error", err.message);
     }
   };
 
@@ -268,88 +236,29 @@ export default function App() {
     }
   };
 
-  const handleUpdateEvent = async (e) => {
-    e.preventDefault();
-    if (!editingEvent) return;
-    setLoading(true);
-    try {
-      await api.updateEvent(editingEvent.id, {
-        event_code: editingEvent.event_code,
-        name: editingEvent.name,
-        venue: editingEvent.venue,
-        category: editingEvent.category,
-        date_time: new Date(editingEvent.date_time).toISOString(),
-        ticket_price: Number(editingEvent.ticket_price),
-        seats_available: Number(editingEvent.seats_available),
-      });
-      setEditingEvent(null);
-      await Promise.all([loadEvents(), loadAdminData()]);
-      showNotice("success", "Event updated.");
-    } catch (err) {
-      showNotice("error", err.message);
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleAddSeats = async (eventId) => {
-    const seatsToAdd = Number(seatInputs[eventId] || 10);
-    if (!Number.isInteger(seatsToAdd) || seatsToAdd <= 0) {
-      showNotice("error", "Enter a positive whole number of seats.");
-      return;
-    }
-    try {
-      await api.addSeats(eventId, seatsToAdd);
-      setSeatInputs({ ...seatInputs, [eventId]: "" });
-      await Promise.all([loadEvents(), loadAdminData()]);
-      showNotice("success", `Added ${seatsToAdd} seat(s).`);
-    } catch (err) {
-      showNotice("error", err.message);
-    }
-  };
-
-  const handleDeleteEvent = async (id) => {
-    try {
-      await api.deleteEvent(id);
-      await Promise.all([loadEvents(), loadAdminData()]);
-      showNotice("success", "Event deleted.");
-    } catch (err) {
-      showNotice("error", err.message);
-    }
-  };
-
-  const handleBook = async (eventId) => {
+  const handleBook = async (event, qty, promo) => {
     if (!user) {
       openAuthPage("signup");
-      return;
+      return false;
     }
-    const qty = Number(ticketCounts[eventId] || 1);
-    const promo = (promoInputs[eventId] || "").trim();
-    const idemKey =
-      typeof crypto !== "undefined" && crypto.randomUUID
-        ? crypto.randomUUID()
-        : `idem-${Date.now()}-${eventId}`;
-
     try {
-      await api.bookTickets(
-        {
-          event_id: eventId,
-          tickets: qty,
-          ...(promo ? { promo_code: promo } : {}),
-        },
-        idemKey
-      );
-      setPromoInputs({ ...promoInputs, [eventId]: "" });
+      await api.bookTickets({
+        event_id: event.id,
+        tickets: qty,
+        ...(promo ? { promo_code: promo } : {}),
+      });
       await Promise.all([loadEvents(), loadBookings(), loadAdminData()]);
-      showNotice("success", `Confirmed ${qty} ticket(s)! View in My Tickets.`);
+      showNotice("success", `Confirmed ${qty} ticket(s)! View in My Bookings.`);
+      return true;
     } catch (err) {
       showNotice("error", err.message);
+      return false;
     }
   };
 
-  const handleCancelBooking = async (bookingId) => {
+  const handleCancelBooking = async (booking) => {
     try {
-      await api.cancelBooking(bookingId);
+      await api.cancelBooking(booking.id);
       await Promise.all([loadEvents(), loadBookings(), loadAdminData()]);
       showNotice("success", "Booking cancelled and seats restored.");
     } catch (err) {
@@ -357,1023 +266,275 @@ export default function App() {
     }
   };
 
+  const now = new Date();
+
   return (
-    <div className="app-shell">
-      <nav className="navbar">
-        <div className="nav-inner">
-          <div className="brand" onClick={() => setActiveTab("discover")}>
-            <span className="brand-dot" />
-            <span className="brand-name">StagePass</span>
-          </div>
+    <div className="min-h-screen">
+      <Navbar
+        user={user}
+        activeTab={activeTab}
+        onNavigate={(tab) => {
+          if (tab === "analytics") loadAdminData();
+          setActiveTab(tab);
+        }}
+        activeBookingsCount={activeBookingsCount}
+        onSignIn={() => openAuthPage("login")}
+        onSignUp={() => openAuthPage("signup")}
+        onLogout={handleLogout}
+      />
 
-          <div className="nav-tabs">
-            <button
-              className={`nav-link ${activeTab === "discover" ? "active" : ""}`}
-              onClick={() => setActiveTab("discover")}
-            >
-              Discover
-            </button>
-            {user && (
-              <button
-                className={`nav-link ${activeTab === "tickets" ? "active" : ""}`}
-                onClick={() => setActiveTab("tickets")}
-              >
-                My Tickets
-                {activeBookingsCount > 0 && (
-                  <span className="pill-count">{activeBookingsCount}</span>
-                )}
-              </button>
-            )}
-            {user?.role === "admin" && (
-              <>
-                <button
-                  className={`nav-link ${activeTab === "admin" ? "active" : ""}`}
-                  onClick={() => setActiveTab("admin")}
-                >
-                  + Host Event
-                </button>
-                <button
-                  className={`nav-link ${activeTab === "analytics" ? "active" : ""}`}
-                  onClick={() => {
-                    loadAdminData();
-                    setActiveTab("analytics");
-                  }}
-                >
-                  Analytics
-                </button>
-              </>
-            )}
-          </div>
+      <Toast notice={notice} />
 
-          <div className="nav-actions">
-            {user ? (
-              <div className="user-menu">
-                <div className="user-badge">
-                  <span className="avatar">{user.sub[0].toUpperCase()}</span>
-                  <div className="user-meta">
-                    <span className="user-email">{user.sub}</span>
-                    <span className="user-role">{user.role}</span>
-                  </div>
-                </div>
-                <button className="btn-ghost" onClick={handleLogout}>
-                  Sign out
-                </button>
-              </div>
-            ) : (
-              <div className="guest-actions">
-                <button
-                  className="btn-ghost"
-                  onClick={() => openAuthPage("login")}
-                >
-                  Sign in
-                </button>
-                <button
-                  className="btn-primary"
-                  onClick={() => openAuthPage("signup")}
-                >
-                  Get Started
-                </button>
-              </div>
-            )}
-          </div>
-        </div>
-      </nav>
-
-      {notice.text && (
-        <div className={`toast ${notice.type}`}>
-          <span>{notice.text}</span>
-        </div>
-      )}
-
-      {/* FULL-PAGE SPLIT AUTH PORTAL */}
       {activeTab === "auth" && !user && (
-        <div className="auth-page">
-          <div className="auth-showcase">
-            <div className="orb orb-1" />
-            <div className="orb orb-2" />
-            <div>
-              <span className="showcase-badge">LIVE INVENTORY · ZERO OVERBOOKING</span>
-              <h1>Your front-row pass to concerts, summits & live comedy.</h1>
-              <p>
-                Reserve verified seats in seconds with row-level inventory locks,
-                instant promo discounts, and scannable digital QR tickets.
-              </p>
-              <div className="feature-pills">
-                <div className="feature-item">
-                  <span className="feature-dot" />
-                  <span>Instant scannable QR entry passes in My Tickets</span>
-                </div>
-                <div className="feature-item">
-                  <span className="feature-dot" />
-                  <span>Use code WELCOME20 at checkout for 20% instant off</span>
-                </div>
-                <div className="feature-item">
-                  <span className="feature-dot" />
-                  <span>One-click cancellation with automatic seat restoration</span>
-                </div>
-              </div>
-            </div>
-            <div style={{ fontSize: "12px", color: "#94a3b8" }}>
-              StagePass Ticketing Engine · Protected by JWT & PostgreSQL Row Locks
-            </div>
-          </div>
-
-          <div className="auth-form-side">
-            <div className="auth-box">
-              <button
-                type="button"
-                className="btn-ghost"
-                style={{ padding: "6px 12px", fontSize: "12px", marginBottom: "16px" }}
-                onClick={() => setActiveTab("discover")}
-              >
-                ← Back to Events
-              </button>
-
-              <h2 style={{ margin: "0 0 6px", fontSize: "26px" }}>
-                {authMode === "signup" ? "Create your StagePass account" : "Welcome back"}
-              </h2>
-              <p className="muted">
-                {authMode === "signup"
-                  ? "Join in seconds and book your first live show."
-                  : "Sign in to manage your tickets or hosted events."}
-              </p>
-
-              <div className="auth-segmented">
-                <button
-                  type="button"
-                  className={`auth-seg-btn ${authMode === "signup" ? "active" : ""}`}
-                  onClick={() => setAuthMode("signup")}
-                >
-                  Create Account
-                </button>
-                <button
-                  type="button"
-                  className={`auth-seg-btn ${authMode === "login" ? "active" : ""}`}
-                  onClick={() => setAuthMode("login")}
-                >
-                  Sign In
-                </button>
-              </div>
-
-              <form onSubmit={handleAuthSubmit} className="stack-form">
-                {authMode === "signup" && (
-                  <label className="field">
-                    <span>Full Name</span>
-                    <input
-                      type="text"
-                      placeholder="Mihir Shekhar Gupta"
-                      required
-                      value={authForm.name}
-                      onChange={(e) => setAuthForm({ ...authForm, name: e.target.value })}
-                    />
-                  </label>
-                )}
-
-                <label className="field">
-                  <span>Email Address</span>
-                  <input
-                    type="email"
-                    placeholder="mihir@example.com"
-                    required
-                    value={authForm.email}
-                    onChange={(e) => setAuthForm({ ...authForm, email: e.target.value })}
-                  />
-                </label>
-
-                <label className="field">
-                  <span>Password</span>
-                  <div className="pw-wrap">
-                    <input
-                      type={showPassword ? "text" : "password"}
-                      placeholder="Minimum 6 characters"
-                      required
-                      minLength={6}
-                      value={authForm.password}
-                      onChange={(e) =>
-                        setAuthForm({ ...authForm, password: e.target.value })
-                      }
-                    />
-                    <button
-                      type="button"
-                      className="pw-toggle"
-                      onClick={() => setShowPassword(!showPassword)}
-                    >
-                      {showPassword ? "Hide" : "Show"}
-                    </button>
-                  </div>
-                  {authMode === "signup" && authForm.password && (
-                    <>
-                      <div className="strength-bar">
-                        <div
-                          className="strength-fill"
-                          style={{
-                            width: `${pwStrength.score}%`,
-                            background: pwStrength.color,
-                          }}
-                        />
-                      </div>
-                      <span style={{ fontSize: "11px", color: pwStrength.color }}>
-                        Password strength: {pwStrength.label}
-                      </span>
-                    </>
-                  )}
-                </label>
-
-                <button type="submit" className="btn-primary full" disabled={loading}>
-                  {loading
-                    ? "Please wait..."
-                    : authMode === "signup"
-                    ? "Create Account & Continue →"
-                    : "Sign In to StagePass →"}
-                </button>
-              </form>
-
-              <div className="demo-card">
-                <div>
-                  <strong style={{ display: "block" }}>Evaluator Admin Access</strong>
-                  <span className="muted">admin@example.com / Admin123!</span>
-                </div>
-                <button
-                  type="button"
-                  className="btn-ghost"
-                  style={{ padding: "6px 10px", fontSize: "12px" }}
-                  onClick={() => {
-                    setAuthMode("login");
-                    setAuthForm({
-                      name: "",
-                      email: "admin@example.com",
-                      password: "Admin123!",
-                    });
-                  }}
-                >
-                  Auto-fill
-                </button>
-              </div>
-            </div>
-          </div>
-        </div>
+        <AuthPage
+          key={authMode}
+          initialMode={authMode}
+          loading={loading}
+          onSubmit={handleAuthSubmit}
+          onBack={() => setActiveTab("discover")}
+        />
       )}
 
       {selectedPass && (
-        <div className="modal-backdrop" onClick={() => setSelectedPass(null)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>StagePass E-Ticket</h2>
-              <button className="close-btn" onClick={() => setSelectedPass(null)}>
-                ×
-              </button>
-            </div>
-            <div
-              style={{
-                border: "1px dashed #cbd5e1",
-                borderRadius: "14px",
-                padding: "16px",
-                background: "#f8fafc",
-                marginTop: "8px",
-              }}
-            >
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", color: "#64748b" }}>
-                <span>PASS ID: #SP-{String(selectedPass.booking.id).padStart(5, "0")}</span>
-                <span style={{ color: "#16a34a", fontWeight: 700 }}>VERIFIED</span>
-              </div>
-              <div style={{ display: "flex", gap: "14px", alignItems: "center", marginTop: "12px" }}>
-                <TicketQrSvg
-                  seed={`EVT${selectedPass.booking.event_id}-U${selectedPass.booking.user_id}-B${selectedPass.booking.id}`}
-                />
-                <div>
-                  <h3 style={{ margin: "0 0 4px" }}>
-                    {selectedPass.event?.name || `Event #${selectedPass.booking.event_id}`}
-                  </h3>
-                  <p style={{ margin: 0, fontSize: "13px", color: "#475569" }}>
-                    {selectedPass.event?.venue || "Confirmed Venue"}
-                  </p>
-                  {selectedPass.booking.promo_code && (
-                    <span
-                      style={{
-                        display: "inline-block",
-                        marginTop: "6px",
-                        fontSize: "11px",
-                        padding: "2px 8px",
-                        borderRadius: "999px",
-                        background: "#dcfce7",
-                        color: "#15803d",
-                        fontWeight: 600,
-                      }}
-                    >
-                      Promo: {selectedPass.booking.promo_code}
-                    </span>
-                  )}
-                </div>
-              </div>
-              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginTop: "14px", fontSize: "13px" }}>
-                <div>
-                  <span style={{ color: "#64748b", display: "block" }}>Admit</span>
-                  <strong>{selectedPass.booking.tickets} Guest(s)</strong>
-                </div>
-                <div>
-                  <span style={{ color: "#64748b", display: "block" }}>Amount Paid</span>
-                  <strong>₹{selectedPass.booking.total_price.toLocaleString("en-IN")}</strong>
-                </div>
-                <div>
-                  <span style={{ color: "#64748b", display: "block" }}>Holder</span>
-                  <strong>{user?.sub}</strong>
-                </div>
-                <div>
-                  <span style={{ color: "#64748b", display: "block" }}>Gate Token</span>
-                  <code>{`EVT${selectedPass.booking.event_id}-U${selectedPass.booking.user_id}-B${selectedPass.booking.id}`}</code>
-                </div>
-              </div>
-            </div>
-          </div>
-        </div>
+        <ETicketModal
+          booking={selectedPass}
+          holder={user?.sub}
+          onClose={() => setSelectedPass(null)}
+        />
       )}
 
       {editingEvent && user?.role === "admin" && (
-        <div className="modal-backdrop" onClick={() => setEditingEvent(null)}>
-          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
-            <div className="modal-header">
-              <h2>Edit Event ({editingEvent.event_code})</h2>
-              <button className="close-btn" onClick={() => setEditingEvent(null)}>
-                ×
-              </button>
+        <Modal
+          title={`Edit Event (${editingEvent.event_code})`}
+          onClose={() => setEditingEvent(null)}
+        >
+          <form onSubmit={handleUpdateEvent} className="flex flex-col gap-4">
+            <EventFormFields value={editingEvent} onChange={setEditingEvent} />
+            <div className="mt-1 flex justify-end gap-2.5">
+              <Button variant="ghost" onClick={() => setEditingEvent(null)}>
+                Cancel
+              </Button>
+              <Button type="submit" disabled={loading}>
+                {loading ? "Saving..." : "Save Changes"}
+              </Button>
             </div>
-            <form onSubmit={handleUpdateEvent} className="stack-form">
-              <div className="two-col">
-                <label className="field">
-                  <span>Event Code</span>
-                  <input
-                    required
-                    value={editingEvent.event_code}
-                    onChange={(e) =>
-                      setEditingEvent({ ...editingEvent, event_code: e.target.value })
-                    }
-                  />
-                </label>
-                <label className="field">
-                  <span>Category</span>
-                  <select
-                    value={editingEvent.category}
-                    onChange={(e) =>
-                      setEditingEvent({ ...editingEvent, category: e.target.value })
-                    }
-                  >
-                    <option value="Concert">Concert</option>
-                    <option value="Tech">Tech</option>
-                    <option value="Comedy">Comedy</option>
-                    <option value="Sports">Sports</option>
-                  </select>
-                </label>
-              </div>
-              <label className="field">
-                <span>Event Title</span>
-                <input
-                  required
-                  value={editingEvent.name}
-                  onChange={(e) =>
-                    setEditingEvent({ ...editingEvent, name: e.target.value })
-                  }
-                />
-              </label>
-              <label className="field">
-                <span>Venue</span>
-                <input
-                  required
-                  value={editingEvent.venue}
-                  onChange={(e) =>
-                    setEditingEvent({ ...editingEvent, venue: e.target.value })
-                  }
-                />
-              </label>
-              <div className="three-col">
-                <label className="field">
-                  <span>Date & Time</span>
-                  <input
-                    type="datetime-local"
-                    required
-                    value={editingEvent.date_time}
-                    onChange={(e) =>
-                      setEditingEvent({ ...editingEvent, date_time: e.target.value })
-                    }
-                  />
-                </label>
-                <label className="field">
-                  <span>Price (₹)</span>
-                  <input
-                    type="number"
-                    min="0"
-                    step="0.01"
-                    required
-                    value={editingEvent.ticket_price}
-                    onChange={(e) =>
-                      setEditingEvent({
-                        ...editingEvent,
-                        ticket_price: e.target.value,
-                      })
-                    }
-                  />
-                </label>
-                <label className="field">
-                  <span>Seats</span>
-                  <input
-                    type="number"
-                    min="0"
-                    required
-                    value={editingEvent.seats_available}
-                    onChange={(e) =>
-                      setEditingEvent({
-                        ...editingEvent,
-                        seats_available: e.target.value,
-                      })
-                    }
-                  />
-                </label>
-              </div>
-              <div className="form-actions">
-                <button
-                  type="button"
-                  className="btn-ghost"
-                  onClick={() => setEditingEvent(null)}
-                >
-                  Cancel
-                </button>
-                <button type="submit" className="btn-primary" disabled={loading}>
-                  {loading ? "Saving..." : "Save Changes"}
-                </button>
-              </div>
-            </form>
-          </div>
-        </div>
+          </form>
+        </Modal>
       )}
 
       {activeTab !== "auth" && (
-        <main className="main-content">
+        <main className="mx-auto max-w-6xl animate-fade-up px-4 pt-9 pb-16 sm:px-6">
           {activeTab === "discover" && (
             <>
-              <section className="hero-strip">
+              <section className="mb-7 flex flex-col items-center gap-4.5 text-center">
                 <div>
-                  <h1>Live experiences, instant seats.</h1>
-                  <p>
-                    Browse concerts, tech summits, and live shows with real-time seat
-                    inventory. Try promo code <code>WELCOME20</code> at checkout.
+                  <h1 className="mb-2 bg-linear-to-r from-white from-25% via-fuchsia-400 via-65% to-sky-400 bg-clip-text text-3xl font-extrabold tracking-tight text-transparent sm:text-[42px]">
+                    Live experiences, instant seats.
+                  </h1>
+                  <p className="mx-auto max-w-xl text-[15px] text-slate-400">
+                    Browse concerts, tech summits, and live shows with real-time seat inventory.
+                    Try promo code <code className="text-purple-300">WELCOME20</code> at checkout.
                   </p>
                 </div>
-                <div className="search-box" style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
-                  <input
-                    type="search"
-                    placeholder="Event name..."
-                    value={searchQuery}
-                    onChange={(e) => setSearchQuery(e.target.value)}
-                  />
-                  <input
-                    type="search"
-                    placeholder="City / Venue..."
-                    style={{ width: "150px" }}
-                    value={venueQuery}
-                    onChange={(e) => setVenueQuery(e.target.value)}
-                  />
-                  <input
-                    type="number"
-                    min="0"
-                    placeholder="Max ₹"
-                    style={{ width: "105px" }}
-                    value={maxPrice}
-                    onChange={(e) => setMaxPrice(e.target.value)}
-                  />
-                </div>
+                {user && <EventFilters filters={filters} onChange={setFilters} />}
               </section>
 
-              <div className="filter-bar">
-                {CATEGORIES.map((cat) => (
-                  <button
-                    key={cat}
-                    className={`chip ${selectedCategory === cat ? "active" : ""}`}
-                    onClick={() => setSelectedCategory(cat)}
-                  >
-                    {cat}
-                  </button>
-                ))}
-              </div>
-
-              {events.length === 0 ? (
-                <div className="empty-state">
-                  <h3>No matching events found</h3>
-                  <p>Try clearing your search or switching category filters.</p>
-                </div>
+              {!user ? (
+                <EmptyState
+                  title="Sign in to browse upcoming events"
+                  message="Create a free account or sign in to view live seat availability, search events, and book tickets."
+                >
+                  <div className="flex justify-center gap-3">
+                    <Button variant="ghost" onClick={() => openAuthPage("login")}>
+                      Sign in
+                    </Button>
+                    <Button onClick={() => openAuthPage("signup")}>Get Started</Button>
+                  </div>
+                </EmptyState>
+              ) : events.length === 0 ? (
+                <EmptyState
+                  title="No matching events found"
+                  message="Try clearing your search or switching category filters."
+                />
               ) : (
-                <div className="events-grid">
-                  {events.map((ev) => {
-                    const dateObj = new Date(ev.date_time);
-                    const isLow = ev.seats_available > 0 && ev.seats_available <= 15;
-                    const isSoldOut = ev.seats_available === 0;
-                    const isStarted = dateObj <= new Date();
-                    const isUnavailable = isSoldOut || isStarted;
-                    const qty = Number(ticketCounts[ev.id] || 1);
-                    const maxPerBooking = ev.seats_available;
-
-                    return (
-                      <article key={ev.id} className="event-card">
-                        <div className={`card-banner cat-${ev.category.toLowerCase()}`}>
-                          <span className="cat-pill">{ev.category}</span>
-                          <span className="code-pill">{ev.event_code}</span>
-                        </div>
-
-                        <div className="card-body">
-                          <div className="date-line">
-                            {dateObj.toLocaleDateString("en-IN", {
-                              weekday: "short",
-                              day: "numeric",
-                              month: "short",
-                              year: "numeric",
-                            })}{" "}
-                            ·{" "}
-                            {dateObj.toLocaleTimeString("en-IN", {
-                              hour: "2-digit",
-                              minute: "2-digit",
-                            })}
-                          </div>
-                          <h3 className="event-title">{ev.name}</h3>
-                          <p className="event-venue">{ev.venue}</p>
-
-                          <div className="card-divider" />
-
-                          <div className="price-strip">
-                            <div>
-                              <span className="price-label">Price per ticket</span>
-                              <div className="price-value">
-                                ₹{ev.ticket_price.toLocaleString("en-IN")}
-                              </div>
-                            </div>
-                            <div className="seats-status">
-                              <span
-                                className={`seat-badge ${
-                                  isSoldOut ? "sold" : isLow ? "low" : "ok"
-                                }`}
-                              >
-                                {isSoldOut
-                                  ? "Sold Out"
-                                  : `${ev.seats_available} seats left`}
-                              </span>
-                            </div>
-                          </div>
-
-                          {user && !isSoldOut && (
-                            <div style={{ marginBottom: "8px" }}>
-                              <input
-                                type="text"
-                                placeholder="Promo code (e.g. WELCOME20)"
-                                value={promoInputs[ev.id] ?? ""}
-                                onChange={(e) =>
-                                  setPromoInputs({
-                                    ...promoInputs,
-                                    [ev.id]: e.target.value.toUpperCase(),
-                                  })
-                                }
-                                style={{
-                                  width: "100%",
-                                  padding: "7px 10px",
-                                  borderRadius: "8px",
-                                  border: "1px solid #e2e8f0",
-                                  fontSize: "12px",
-                                  boxSizing: "border-box",
-                                }}
-                              />
-                            </div>
-                          )}
-
-                          <div className="booking-controls">
-                            <div className="qty-stepper">
-                              <button
-                                type="button"
-                                disabled={isSoldOut || qty <= 1}
-                                onClick={() =>
-                                  setTicketCounts({
-                                    ...ticketCounts,
-                                    [ev.id]: Math.max(1, qty - 1),
-                                  })
-                                }
-                              >
-                                −
-                              </button>
-                              <span>{qty}</span>
-                              <button
-                                type="button"
-                                disabled={isSoldOut || qty >= maxPerBooking}
-                                onClick={() =>
-                                  setTicketCounts({
-                                    ...ticketCounts,
-                                    [ev.id]: Math.min(maxPerBooking, qty + 1),
-                                  })
-                                }
-                              >
-                                +
-                              </button>
-                            </div>
-
-                            <button
-                              className="btn-primary book-btn"
-                              disabled={isUnavailable}
-                              onClick={() => handleBook(ev.id)}
-                            >
-                              {isStarted
-                                ? "Event Started"
-                                : isSoldOut
-                                ? "Unavailable"
-                                : user
-                                ? `Book · ₹${(ev.ticket_price * qty).toLocaleString("en-IN")}`
-                                : "Sign in to Book"}
-                            </button>
-                          </div>
-
-                          {user?.role === "admin" && (
-                            <div
-                              style={{
-                                display: "flex",
-                                gap: "6px",
-                                marginTop: "10px",
-                                paddingTop: "10px",
-                                borderTop: "1px solid #eee",
-                                alignItems: "center",
-                              }}
-                            >
-                              <input
-                                type="number"
-                                min="1"
-                                placeholder="+10"
-                                value={seatInputs[ev.id] ?? ""}
-                                onChange={(e) =>
-                                  setSeatInputs({
-                                    ...seatInputs,
-                                    [ev.id]: e.target.value,
-                                  })
-                                }
-                                style={{
-                                  width: "64px",
-                                  padding: "6px 8px",
-                                  borderRadius: "8px",
-                                  border: "1px solid #ddd",
-                                  fontSize: "12px",
-                                }}
-                              />
-                              <button
-                                type="button"
-                                className="btn-ghost"
-                                style={{ padding: "6px 10px", fontSize: "12px" }}
-                                onClick={() => handleAddSeats(ev.id)}
-                              >
-                                + Seats
-                              </button>
-                              <button
-                                type="button"
-                                className="btn-ghost"
-                                style={{ padding: "6px 10px", fontSize: "12px" }}
-                                onClick={() =>
-                                  setEditingEvent({
-                                    ...ev,
-                                    date_time: toDatetimeLocal(ev.date_time),
-                                  })
-                                }
-                              >
-                                Edit
-                              </button>
-                              <button
-                                type="button"
-                                className="btn-icon-danger"
-                                style={{ marginLeft: "auto" }}
-                                onClick={() => handleDeleteEvent(ev.id)}
-                              >
-                                Delete
-                              </button>
-                            </div>
-                          )}
-                        </div>
-                      </article>
-                    );
-                  })}
+                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
+                  {events.map((ev) => (
+                    <EventCard
+                      key={ev.id}
+                      event={ev}
+                      user={user}
+                      now={now}
+                      onBook={handleBook}
+                      onAddSeats={handleAddSeats}
+                      onEdit={(item) =>
+                        setEditingEvent({ ...item, date_time: toDatetimeLocal(item.date_time) })
+                      }
+                      onDelete={handleDeleteEvent}
+                    />
+                  ))}
                 </div>
               )}
             </>
           )}
 
           {activeTab === "tickets" && user && (
-            <section className="section-block">
-              <div className="section-head">
-                <h2>My Tickets</h2>
-                <p>View your scannable digital entry passes or release unused seats.</p>
-              </div>
-
+            <section>
+              <SectionHeader
+                title="My Bookings"
+                subtitle="View your scannable digital entry passes or cancel upcoming bookings."
+              />
               {bookings.length === 0 ? (
-                <div className="empty-state">
-                  <h3>No tickets booked yet</h3>
-                  <p>Explore upcoming events and reserve your spot.</p>
-                  <button
-                    className="btn-primary"
-                    onClick={() => setActiveTab("discover")}
-                  >
-                    Browse Events
-                  </button>
-                </div>
+                <EmptyState
+                  title="No tickets booked yet"
+                  message="Explore upcoming events and reserve your spot."
+                >
+                  <Button onClick={() => setActiveTab("discover")}>Browse Events</Button>
+                </EmptyState>
               ) : (
-                <div className="tickets-grid">
-                  {bookings.map((b) => {
-                    const ev = events.find((item) => item.id === b.event_id);
-                    return (
-                      <div key={b.id} className="ticket-stub">
-                        <div className="ticket-main">
-                          <div className="ticket-top">
-                            <span className="ticket-id">BOOKING #{b.id}</span>
-                            <span className={`status-pill ${b.status}`}>
-                              {b.status}
-                            </span>
-                          </div>
-                          <h3>{ev ? ev.name : `Event #${b.event_id}`}</h3>
-                          {ev && <p className="muted">{ev.venue}</p>}
-                          <div className="ticket-specs">
-                            <div>
-                              <span>Quantity</span>
-                              <strong>{b.tickets} Ticket(s)</strong>
-                            </div>
-                            <div>
-                              <span>Total Paid</span>
-                              <strong>
-                                ₹{b.total_price.toLocaleString("en-IN")}
-                                {b.promo_code ? ` (${b.promo_code})` : ""}
-                              </strong>
-                            </div>
-                            <div>
-                              <span>Booked On</span>
-                              <strong>
-                                {new Date(b.booked_at).toLocaleDateString("en-IN")}
-                              </strong>
-                            </div>
-                          </div>
-                        </div>
-
-                        {b.status === "confirmed" && (
-                          <div className="ticket-side" style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
-                            <button
-                              className="btn-primary"
-                              onClick={() => setSelectedPass({ booking: b, event: ev })}
-                            >
-                              View E-Ticket
-                            </button>
-                            <button
-                              className="btn-danger-outline"
-                              onClick={() => handleCancelBooking(b.id)}
-                            >
-                              Cancel Ticket
-                            </button>
-                          </div>
-                        )}
-                      </div>
-                    );
-                  })}
+                <div className="flex flex-col gap-4">
+                  {bookings.map((b) => (
+                    <BookingCard
+                      key={b.id}
+                      booking={b}
+                      now={now}
+                      onCancel={handleCancelBooking}
+                      onViewPass={setSelectedPass}
+                    />
+                  ))}
                 </div>
               )}
             </section>
           )}
 
           {activeTab === "analytics" && user?.role === "admin" && (
-            <section className="section-block">
-              <div className="section-head">
-                <h2>Live Revenue & Occupancy Analytics</h2>
-                <p>Real-time inventory utilization and confirmed ticket sales.</p>
-              </div>
-
+            <section>
+              <SectionHeader
+                title="Live Revenue & Occupancy Analytics"
+                subtitle="Real-time inventory utilization and confirmed ticket sales."
+              />
               {analytics && (
                 <>
-                  <div className="three-col" style={{ marginBottom: "24px" }}>
-                    <div className="panel-card">
-                      <span className="price-label">Gross Confirmed Revenue</span>
-                      <h2 style={{ margin: "6px 0 0" }}>
-                        ₹{analytics.total_revenue.toLocaleString("en-IN")}
+                  <div className="mb-6 grid gap-3.5 sm:grid-cols-3">
+                    <Panel>
+                      <span className="block text-[11px] text-slate-400">
+                        Gross Confirmed Revenue
+                      </span>
+                      <h2 className="mt-1.5 text-2xl font-extrabold text-white">
+                        {formatINR(analytics.total_revenue)}
                       </h2>
-                    </div>
-                    <div className="panel-card">
-                      <span className="price-label">Total Tickets Sold</span>
-                      <h2 style={{ margin: "6px 0 0" }}>{analytics.total_tickets_sold}</h2>
-                    </div>
-                    <div className="panel-card">
-                      <span className="price-label">Active Events</span>
-                      <h2 style={{ margin: "6px 0 0" }}>{analytics.total_events}</h2>
-                    </div>
+                    </Panel>
+                    <Panel>
+                      <span className="block text-[11px] text-slate-400">Total Tickets Sold</span>
+                      <h2 className="mt-1.5 text-2xl font-extrabold text-white">
+                        {analytics.total_tickets_sold}
+                      </h2>
+                    </Panel>
+                    <Panel>
+                      <span className="block text-[11px] text-slate-400">Active Events</span>
+                      <h2 className="mt-1.5 text-2xl font-extrabold text-white">
+                        {analytics.total_events}
+                      </h2>
+                    </Panel>
                   </div>
 
-                  <div className="panel-card stack-form">
+                  <Panel className="flex flex-col gap-4">
                     {analytics.events.map((item) => (
-                      <div
-                        key={item.event_id}
-                        style={{
-                          paddingBottom: "12px",
-                          borderBottom: "1px solid #f1f5f9",
-                        }}
-                      >
-                        <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
+                      <div key={item.event_id} className="border-b border-white/10 pb-3 last:border-0 last:pb-0">
+                        <div className="mb-1.5 flex flex-wrap justify-between gap-2 text-sm">
                           <strong>
-                            {item.name} <span className="muted">({item.event_code})</span>
+                            {item.name}{" "}
+                            <span className="font-normal text-slate-400">({item.event_code})</span>
                           </strong>
-                          <span>
-                            {item.tickets_sold} sold · {item.seats_available} left ({item.occupancy_pct}%) ·{" "}
-                            <strong>₹{item.revenue.toLocaleString("en-IN")}</strong>
+                          <span className="text-slate-300">
+                            {item.tickets_sold} sold · {item.seats_available} left (
+                            {item.occupancy_pct}%) ·{" "}
+                            <strong className="text-white">{formatINR(item.revenue)}</strong>
                           </span>
                         </div>
-                        <div style={{ height: "8px", background: "#e2e8f0", borderRadius: "999px", overflow: "hidden" }}>
+                        <div className="h-2 overflow-hidden rounded-full bg-white/10">
                           <div
-                            style={{
-                              width: `${item.occupancy_pct}%`,
-                              height: "100%",
-                              background: "#4f46e5",
-                            }}
+                            className="h-full bg-indigo-500 transition-all"
+                            style={{ width: `${item.occupancy_pct}%` }}
                           />
                         </div>
                       </div>
                     ))}
-                  </div>
+                  </Panel>
                 </>
               )}
             </section>
           )}
 
           {activeTab === "admin" && user?.role === "admin" && (
-            <section className="section-block narrow">
-              <div className="section-head">
-                <h2>Host a New Event</h2>
-                <p>Published events immediately appear in the live marketplace.</p>
-              </div>
+            <section className="mx-auto max-w-2xl">
+              <SectionHeader
+                title="Host a New Event"
+                subtitle="Published events immediately appear in the live marketplace."
+              />
 
-              <form onSubmit={handleCreateEvent} className="panel-card stack-form">
-                <div className="two-col">
-                  <label className="field">
-                    <span>Event Code</span>
-                    <input
-                      placeholder="EVT-104"
-                      required
-                      value={eventForm.event_code}
-                      onChange={(e) =>
-                        setEventForm({ ...eventForm, event_code: e.target.value })
-                      }
-                    />
-                  </label>
-                  <label className="field">
-                    <span>Category</span>
-                    <select
-                      value={eventForm.category}
-                      onChange={(e) =>
-                        setEventForm({ ...eventForm, category: e.target.value })
-                      }
-                    >
-                      <option value="Concert">Concert</option>
-                      <option value="Tech">Tech</option>
-                      <option value="Comedy">Comedy</option>
-                      <option value="Sports">Sports</option>
-                    </select>
-                  </label>
-                </div>
-
-                <label className="field">
-                  <span>Event Title</span>
-                  <input
-                    placeholder="Sunburn Arena Ft. Martin Garrix"
-                    required
-                    value={eventForm.name}
-                    onChange={(e) => setEventForm({ ...eventForm, name: e.target.value })}
-                  />
-                </label>
-
-                <label className="field">
-                  <span>Venue & City</span>
-                  <input
-                    placeholder="Mahalaxmi Racecourse, Mumbai"
-                    required
-                    value={eventForm.venue}
-                    onChange={(e) =>
-                      setEventForm({ ...eventForm, venue: e.target.value })
-                    }
-                  />
-                </label>
-
-                <div className="three-col">
-                  <label className="field">
-                    <span>Date & Time</span>
-                    <input
-                      type="datetime-local"
-                      required
-                      value={eventForm.date_time}
-                      onChange={(e) =>
-                        setEventForm({ ...eventForm, date_time: e.target.value })
-                      }
-                    />
-                  </label>
-                  <label className="field">
-                    <span>Ticket Price (₹)</span>
-                    <input
-                      type="number"
-                      min="0"
-                      step="0.01"
-                      placeholder="1499"
-                      required
-                      value={eventForm.ticket_price}
-                      onChange={(e) =>
-                        setEventForm({ ...eventForm, ticket_price: e.target.value })
-                      }
-                    />
-                  </label>
-                  <label className="field">
-                    <span>Total Capacity</span>
-                    <input
-                      type="number"
-                      min="1"
-                      placeholder="150"
-                      required
-                      value={eventForm.seats_available}
-                      onChange={(e) =>
-                        setEventForm({ ...eventForm, seats_available: e.target.value })
-                      }
-                    />
-                  </label>
-                </div>
-
-                <div className="form-actions">
-                  <button
-                    type="button"
-                    className="btn-ghost"
-                    onClick={() => setActiveTab("discover")}
-                  >
+              <Panel as="form" onSubmit={handleCreateEvent} className="flex flex-col gap-4">
+                <EventFormFields value={eventForm} onChange={setEventForm} />
+                <div className="mt-1.5 flex justify-end gap-2.5">
+                  <Button variant="ghost" onClick={() => setActiveTab("discover")}>
                     Cancel
-                  </button>
-                  <button type="submit" className="btn-primary" disabled={loading}>
+                  </Button>
+                  <Button type="submit" disabled={loading}>
                     {loading ? "Publishing..." : "Publish Event"}
-                  </button>
+                  </Button>
                 </div>
-              </form>
+              </Panel>
 
-              <div className="section-head" style={{ marginTop: "32px" }}>
-                <h2>Manage Promo Codes</h2>
-                <p>Create percentage discount coupons for checkout.</p>
-              </div>
+              <SectionHeader
+                className="mt-9"
+                title="Manage Promo Codes"
+                subtitle="Create percentage discount coupons for checkout."
+              />
 
-              <form onSubmit={handleCreatePromo} className="panel-card stack-form">
-                <div className="three-col">
-                  <label className="field">
-                    <span>Code</span>
-                    <input
-                      placeholder="FESTIVE25"
-                      required
-                      value={promoForm.code}
-                      onChange={(e) => setPromoForm({ ...promoForm, code: e.target.value })}
-                    />
-                  </label>
-                  <label className="field">
-                    <span>Discount (%)</span>
-                    <input
-                      type="number"
-                      min="1"
-                      max="100"
-                      required
-                      value={promoForm.discount_pct}
-                      onChange={(e) =>
-                        setPromoForm({ ...promoForm, discount_pct: e.target.value })
-                      }
-                    />
-                  </label>
-                  <label className="field">
-                    <span>Max Uses</span>
-                    <input
-                      type="number"
-                      min="1"
-                      required
-                      value={promoForm.max_uses}
-                      onChange={(e) =>
-                        setPromoForm({ ...promoForm, max_uses: e.target.value })
-                      }
-                    />
-                  </label>
+              <Panel as="form" onSubmit={handleCreatePromo} className="flex flex-col gap-4">
+                <div className="grid gap-3.5 sm:grid-cols-3">
+                  <TextField
+                    label="Code"
+                    placeholder="FESTIVE25"
+                    required
+                    value={promoForm.code}
+                    onChange={(e) => setPromoForm({ ...promoForm, code: e.target.value })}
+                  />
+                  <TextField
+                    label="Discount (%)"
+                    type="number"
+                    min="1"
+                    max="100"
+                    required
+                    value={promoForm.discount_pct}
+                    onChange={(e) => setPromoForm({ ...promoForm, discount_pct: e.target.value })}
+                  />
+                  <TextField
+                    label="Max Uses"
+                    type="number"
+                    min="1"
+                    required
+                    value={promoForm.max_uses}
+                    onChange={(e) => setPromoForm({ ...promoForm, max_uses: e.target.value })}
+                  />
                 </div>
-                <div className="form-actions">
-                  <button type="submit" className="btn-primary" disabled={loading}>
+                <div className="flex justify-end">
+                  <Button type="submit" disabled={loading}>
                     Create Promo Code
-                  </button>
+                  </Button>
                 </div>
                 {promos.length > 0 && (
-                  <div style={{ marginTop: "8px", fontSize: "13px" }}>
+                  <div className="mt-2 divide-y divide-white/10 text-[13px]">
                     {promos.map((p) => (
-                      <div
-                        key={p.id}
-                        style={{
-                          display: "flex",
-                          justifyContent: "space-between",
-                          padding: "6px 0",
-                          borderTop: "1px solid #f1f5f9",
-                        }}
-                      >
-                        <code>{p.code}</code>
-                        <span>
+                      <div key={p.id} className="flex justify-between py-2">
+                        <code className="font-mono text-purple-300">{p.code}</code>
+                        <span className="text-slate-300">
                           {p.discount_pct}% OFF · Used {p.used_count}/{p.max_uses}
                         </span>
                       </div>
                     ))}
                   </div>
                 )}
-              </form>
+              </Panel>
             </section>
           )}
         </main>
