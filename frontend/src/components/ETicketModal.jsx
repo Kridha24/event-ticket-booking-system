@@ -1,48 +1,134 @@
-import { formatINR, gateToken } from "../lib/format";
+import { useState } from "react";
+import { formatEventDate, formatINR, gateToken } from "../lib/format";
 import TicketQrSvg from "./TicketQrSvg";
+import Button from "./ui/Button";
 import Modal from "./ui/Modal";
+import Tilt3DCard from "./ui/Tilt3DCard";
 
 function Detail({ label, children }) {
   return (
     <div>
-      <span className="block text-slate-500">{label}</span>
-      <strong className="break-all">{children}</strong>
+      <span className="block text-[11px] text-slate-500">{label}</span>
+      <strong className="break-all text-slate-900">{children}</strong>
     </div>
   );
 }
 
-/** Printable-style digital pass for a confirmed booking. */
+/**
+ * Interactive 3D-tilting & flippable Digital Pass Modal.
+ * Front shows the scannable QR & event summary; back shows gate verification metadata.
+ */
 export default function ETicketModal({ booking, holder, onClose }) {
+  const [flipped, setFlipped] = useState(false);
   const token = gateToken(booking);
   const { event } = booking;
 
   return (
     <Modal title="StagePass E-Ticket" onClose={onClose}>
-      <div className="mt-2 rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 text-slate-900">
-        <div className="flex justify-between text-xs text-slate-500">
-          <span>PASS ID: #SP-{String(booking.id).padStart(5, "0")}</span>
-          <span className="font-bold text-green-600">VERIFIED</span>
-        </div>
-        <div className="mt-3 flex items-center gap-3.5">
-          <TicketQrSvg seed={token} />
-          <div>
-            <h3 className="mb-1 font-bold">{event?.name ?? `Event #${booking.event_id}`}</h3>
-            <p className="text-[13px] text-slate-600">{event?.venue ?? "Confirmed Venue"}</p>
-            {booking.promo_code && (
-              <span className="mt-1.5 inline-block rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-semibold text-green-700">
-                Promo: {booking.promo_code}
-              </span>
-            )}
+      <div className="mt-2 [perspective:1200px]">
+        <Tilt3DCard maxTilt={6} className="rounded-2xl">
+          <div
+            data-testid="eticket-3d-flipper"
+            style={{
+              transformStyle: "preserve-3d",
+              transform: flipped ? "rotateY(180deg)" : "rotateY(0deg)",
+            }}
+            className="relative min-h-[290px] transition-transform duration-500 ease-out"
+          >
+            {/* FRONT FACE: Scannable QR Pass */}
+            <div
+              style={{ backfaceVisibility: "hidden" }}
+              className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 text-slate-900 shadow-lg"
+            >
+              <div className="flex justify-between text-xs text-slate-500">
+                <span>PASS ID: #SP-{String(booking.id).padStart(5, "0")}</span>
+                <span className="font-bold text-green-600">VERIFIED</span>
+              </div>
+              <div className="mt-3 flex items-center gap-3.5">
+                <TicketQrSvg seed={token} />
+                <div>
+                  <h3 className="font-display mb-1 text-base font-extrabold text-slate-900">
+                    {event?.name ?? `Event #${booking.event_id}`}
+                  </h3>
+                  <p className="text-[13px] text-slate-600">{event?.venue ?? "Confirmed Venue"}</p>
+                  {event?.date_time && (
+                    <p className="mt-0.5 text-[11px] font-semibold text-indigo-600">
+                      {formatEventDate(event.date_time)}
+                    </p>
+                  )}
+                  {booking.promo_code && (
+                    <span className="mt-1.5 inline-block rounded-full bg-green-100 px-2 py-0.5 text-[11px] font-semibold text-green-700">
+                      Promo: {booking.promo_code}
+                    </span>
+                  )}
+                </div>
+              </div>
+              <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-dashed border-slate-200 pt-3 text-[13px]">
+                <Detail label="Admit">{booking.tickets} Guest(s)</Detail>
+                <Detail label="Amount Paid">{formatINR(booking.total_price)}</Detail>
+                <Detail label="Holder">{holder}</Detail>
+                <Detail label="Gate Token">
+                  <code className="font-mono text-xs">{token}</code>
+                </Detail>
+              </div>
+            </div>
+
+            {/* BACK FACE: Verification & Booking Metadata */}
+            <div
+              style={{
+                backfaceVisibility: "hidden",
+                transform: "rotateY(180deg)",
+              }}
+              className="absolute inset-0 flex flex-col justify-between rounded-2xl border border-indigo-300/40 bg-linear-to-br from-slate-900 via-indigo-950 to-slate-900 p-4 text-slate-100 shadow-xl"
+            >
+              <div>
+                <div className="flex items-center justify-between border-b border-white/15 pb-2.5 text-xs">
+                  <span className="font-bold tracking-wider text-cyan-300 uppercase">
+                    Verification Details
+                  </span>
+                  <span className="rounded-full bg-emerald-500/20 px-2 py-0.5 text-[10px] font-extrabold text-emerald-300 uppercase">
+                    {booking.status}
+                  </span>
+                </div>
+                <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
+                  <div>
+                    <span className="block text-[10px] text-slate-400">Booking ID</span>
+                    <strong className="font-mono text-white">#{booking.id}</strong>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] text-slate-400">Event Code</span>
+                    <strong className="font-mono text-purple-300">
+                      {event?.event_code ?? `EVT-${booking.event_id}`}
+                    </strong>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] text-slate-400">Booked On</span>
+                    <strong>{new Date(booking.booked_at).toLocaleString("en-IN")}</strong>
+                  </div>
+                  <div>
+                    <span className="block text-[10px] text-slate-400">Gate Token</span>
+                    <code className="font-mono text-[11px] text-cyan-300">{token}</code>
+                  </div>
+                </div>
+              </div>
+              <p className="rounded-xl border border-white/10 bg-white/5 p-2.5 text-[11px] leading-relaxed text-slate-300">
+                Present the front QR pass at the venue gate. Reservation secured with PostgreSQL
+                row-level inventory locking.
+              </p>
+            </div>
           </div>
-        </div>
-        <div className="mt-3.5 grid grid-cols-2 gap-2.5 text-[13px]">
-          <Detail label="Admit">{booking.tickets} Guest(s)</Detail>
-          <Detail label="Amount Paid">{formatINR(booking.total_price)}</Detail>
-          <Detail label="Holder">{holder}</Detail>
-          <Detail label="Gate Token">
-            <code className="font-mono text-xs">{token}</code>
-          </Detail>
-        </div>
+        </Tilt3DCard>
+      </div>
+
+      <div className="mt-4 flex justify-between gap-2">
+        <Button
+          variant="ghost"
+          size="sm"
+          className="w-full"
+          onClick={() => setFlipped((f) => !f)}
+        >
+          {flipped ? "↻ Flip to Front QR Pass" : "↻ Flip to Verification Details"}
+        </Button>
       </div>
     </Modal>
   );

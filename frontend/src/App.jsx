@@ -394,6 +394,7 @@ export default function App() {
                     user={user}
                     eventCount={events.length}
                     bookingCount={activeBookingsCount}
+                    motionEnabled={motionEnabled}
                   />
 
                   <section className="mb-4 flex flex-col items-center gap-4 text-center">

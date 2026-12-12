@@ -4,6 +4,7 @@ import { getEventStatus } from "../lib/events";
 import { formatEventDate, formatINR } from "../lib/format";
 import Button from "./ui/Button";
 import { INPUT_CLASS } from "./ui/Field";
+import Tilt3DCard from "./ui/Tilt3DCard";
 
 const BANNER_GRADIENTS = {
   concert: "from-indigo-900 via-purple-600 to-pink-600",
@@ -77,15 +78,16 @@ function EventCard({ event, user, now, onSelect, onAddSeats, onEdit, onDelete })
       : "Book Tickets →";
 
   return (
-    <article
-      data-testid={`event-card-${event.id}`}
-      onClick={() => {
-        if (!isAdmin) onSelect?.(event);
-      }}
-      className={`group animate-fade-up overflow-hidden rounded-[20px] border border-white/10 bg-ink-850/85 shadow-[0_12px_30px_rgb(0_0_0/0.4)] backdrop-blur-md will-change-transform transition-all duration-300 ease-out hover:z-10 hover:-translate-y-2.5 hover:scale-[1.035] hover:border-fuchsia-400/60 hover:shadow-[0_28px_56px_rgb(168_85_247/0.35)] ${
-        isAdmin ? "" : "cursor-pointer"
-      }`}
-    >
+    <Tilt3DCard className="rounded-[20px] hover:z-10" maxTilt={7}>
+      <article
+        data-testid={`event-card-${event.id}`}
+        onClick={() => {
+          if (!isAdmin) onSelect?.(event);
+        }}
+        className={`group animate-fade-up overflow-hidden rounded-[20px] border border-white/10 bg-ink-850/85 shadow-[0_12px_30px_rgb(0_0_0/0.4)] backdrop-blur-md transition-all duration-300 ease-out hover:border-fuchsia-400/60 hover:shadow-[0_28px_56px_rgb(168_85_247/0.35)] ${
+          isAdmin ? "" : "cursor-pointer"
+        }`}
+      >
       <div className="relative h-40 overflow-hidden">
         <img
           src={bannerImg}
@@ -142,6 +144,7 @@ function EventCard({ event, user, now, onSelect, onAddSeats, onEdit, onDelete })
         )}
       </div>
     </article>
+    </Tilt3DCard>
   );
 }
 

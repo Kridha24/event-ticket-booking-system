@@ -1,12 +1,15 @@
+import HeroBackdrop3D from "./HeroBackdrop3D";
+
 /**
  * Bold 3D-styled animated welcome banner personalized with the signed-in user's name.
  */
-export default function WelcomeBanner({ user, eventCount, bookingCount }) {
+export default function WelcomeBanner({ user, eventCount, bookingCount, motionEnabled = true }) {
   const displayName = user?.name || user?.sub?.split("@")[0] || "Explorer";
 
   return (
     <section aria-label="Welcome banner" className="mb-7 [perspective:1200px]">
       <div className="group relative overflow-hidden rounded-3xl border border-white/20 bg-linear-to-br from-indigo-950/90 via-fuchsia-950/70 to-cyan-950/80 bg-[length:200%_200%] p-6 text-left shadow-[0_26px_60px_rgb(15_23_42/0.75),0_0_40px_rgb(217_70_239/0.18),inset_0_1px_0_rgb(255_255_255/0.22)] backdrop-blur-xl transition-all duration-500 ease-out animate-gradient-x hover:[transform:rotateX(2deg)_rotateY(-1.5deg)_translateY(-4px)] hover:shadow-[0_36px_75px_rgb(15_23_42/0.85),0_0_55px_rgb(56_189_248/0.28)] sm:p-8">
+        <HeroBackdrop3D motionEnabled={motionEnabled} />
         <div className="pointer-events-none absolute -top-14 -right-12 h-52 w-52 rounded-full bg-fuchsia-500/30 blur-3xl transition-transform duration-700 group-hover:scale-125" />
         <div className="pointer-events-none absolute -bottom-16 left-1/4 h-48 w-48 rounded-full bg-cyan-400/25 blur-3xl transition-transform duration-700 group-hover:translate-x-6" />
 
