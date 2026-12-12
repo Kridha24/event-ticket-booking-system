@@ -126,21 +126,29 @@ export default function EventDetailPage({
   const matchedOffer = offers.find(
     (o) => o.code === promo.trim().toUpperCase() && qty >= (o.min_tickets ?? 1)
   );
-  const subtotal = unitPrice * qty;
+  const seatZoneMap = {};
+  for (const z of seatLayout?.zones ?? []) {
+    for (const r of z.rows ?? []) {
+      for (let c = 1; c <= (z.seats_per_row ?? 0); c += 1) {
+        seatZoneMap[`${z.seat_prefix}-${r}${c}`] = z;
+      }
+    }
+  }
+  const subtotal =
+    selectedSeats.length > 0 && Object.keys(seatZoneMap).length > 0
+      ? selectedSeats.reduce((sum, lbl) => sum + (seatZoneMap[lbl]?.price ?? unitPrice), 0)
+      : unitPrice * qty;
   const estDiscount = matchedOffer ? Math.round((subtotal * matchedOffer.discount_pct) / 100) : 0;
   const estTotal = Math.max(0, subtotal - estDiscount);
 
   const handleToggleSeat = (label, zone) => {
-    if (tiers.length > 0 && zone.tier_name !== "Standard" && zone.tier_name !== selectedTierName) {
-      setSelectedTierName(zone.tier_name);
-      setSelectedSeats([label]);
-      setQty(1);
-      return;
-    }
     setSelectedSeats((prev) => {
       const exists = prev.includes(label);
       const next = exists ? prev.filter((s) => s !== label) : [...prev, label];
-      setQty(next.length > 0 ? clampQty(next.length) : 1);
+      setQty(next.length > 0 ? Math.max(1, next.length) : 1);
+      if (tiers.length > 0 && next.length === 1 && zone?.tier_name && zone.tier_name !== "Standard") {
+        setSelectedTierName(zone.tier_name);
+      }
       return next;
     });
   };
@@ -149,7 +157,9 @@ export default function EventDetailPage({
     setSubmitting(true);
     try {
       if (selectedSeats.length > 0) {
-        await onBook(event, qty, promo.trim(), activeTier?.name ?? null, selectedSeats);
+        const chosenTiers = [...new Set(selectedSeats.map((lbl) => seatZoneMap[lbl]?.tier_name).filter(Boolean))];
+        const singleTier = chosenTiers.length === 1 && tiers.some((t) => t.name === chosenTiers[0]) ? chosenTiers[0] : null;
+        await onBook(event, qty, promo.trim(), singleTier, selectedSeats);
       } else if (activeTier) {
         await onBook(event, qty, promo.trim(), activeTier.name);
       } else {

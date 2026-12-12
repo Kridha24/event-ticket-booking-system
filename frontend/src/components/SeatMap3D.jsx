@@ -69,9 +69,17 @@ export default function SeatMap3D({
     >
       <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
         <div>
-          <h3 className="font-display text-base font-extrabold">
-            {isDining ? "3D Table & Lounge Map" : "3D Interactive Seat Map"}
-          </h3>
+          <div className="flex items-center gap-2">
+            <h3 className="font-display text-base font-extrabold">
+              {isDining ? "3D Table & Lounge Map" : "3D Interactive Seat Map"}
+            </h3>
+            <span
+              data-testid="seatmap-unit-badge"
+              className="rounded-full border border-lime-400/40 bg-lime-400/15 px-2.5 py-0.5 text-[10px] font-black tracking-wider text-lime-400 uppercase"
+            >
+              {layout.seat_unit || "Seat"}
+            </span>
+          </div>
           <p className={`text-xs ${isLight ? "text-slate-500" : "text-slate-400"}`}>
             Click seats to lock them for 5 minutes with atomic row-level reservation.
           </p>
