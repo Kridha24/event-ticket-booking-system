@@ -87,7 +87,7 @@ describe("Sidebar, WelcomeBanner, and SettingsPage", () => {
     expect(onNotify).toHaveBeenCalledWith("success", "Thanks for your feedback! Saved locally.");
   });
 
-  it("renders AuthPage in Light Theme with theme switcher toggle", () => {
+  it("renders AuthPage 3D showcase, switches tabs, and toggles Light/Dark theme", () => {
     const onToggleColorMode = vi.fn();
     render(
       <AuthPage
@@ -100,6 +100,13 @@ describe("Sidebar, WelcomeBanner, and SettingsPage", () => {
     );
 
     expect(screen.getByText("Welcome back")).toBeTruthy();
+    expect(screen.getByTestId("holographic-vip-pass")).toBeTruthy();
+    expect(screen.getByText("STAGEPASS · VIP ACCESS")).toBeTruthy();
+    expect(screen.getByText("SECTION A1 · ROW 1 · SEAT 12")).toBeTruthy();
+
+    fireEvent.click(screen.getByRole("tab", { name: "Create Account" }));
+    expect(screen.getByText("Create your StagePass account")).toBeTruthy();
+
     const toggle = screen.getByRole("button", { name: "Toggle color theme" });
     fireEvent.click(toggle);
     expect(onToggleColorMode).toHaveBeenCalledTimes(1);

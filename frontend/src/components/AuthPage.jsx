@@ -1,22 +1,23 @@
 import { useMemo, useState } from "react";
 import { getPasswordStrength } from "../lib/auth";
+import HolographicVipPass from "./HolographicVipPass";
 import Button from "./ui/Button";
 import { INPUT_CLASS, TextField } from "./ui/Field";
 
 const DEMO_ADMIN = { email: "admin@example.com", password: "Admin123!" };
 
 const FEATURES = [
-  "Instant scannable QR entry passes in My Bookings",
-  "Use code WELCOME20 at checkout for 20% instant off",
-  "One-click cancellation with automatic seat restoration",
+  "Instant QR Gate passes",
+  "Row-level inventory locks",
+  "1-click cancellation",
 ];
 
 /**
- * Full-page split auth portal (marketing showcase + sign-up/sign-in card).
- * Adapts cleanly to both Dark (stadium backdrop) and Light (airy pastel + white card) themes.
+ * Full-screen split-screen 3D-animated showcase login/signup portal
+ * with full Dark & Light theme parity.
  */
 export default function AuthPage({
-  initialMode = "signup",
+  initialMode = "login",
   loading,
   colorMode = "dark",
   onToggleColorMode,
@@ -39,42 +40,83 @@ export default function AuthPage({
 
   return (
     <div
-      className={`relative grid min-h-screen animate-fade-up items-center gap-9 px-5 py-12 lg:grid-cols-[1.15fr_0.85fr] lg:px-16 lg:py-12 ${
+      className={`relative grid min-h-screen animate-fade-up items-center gap-10 overflow-hidden px-5 py-12 lg:grid-cols-[1.15fr_0.85fr] lg:px-16 lg:py-12 ${
         isLight
-          ? "bg-linear-to-br from-slate-50 via-indigo-50/75 to-fuchsia-50/65 text-slate-900"
-          : "bg-[linear-gradient(95deg,rgb(6_10_22/0.82)_0%,rgb(10_15_32/0.45)_55%,rgb(6_10_22/0.72)_100%),url('/auth-stadium.png')] bg-cover bg-center text-white"
+          ? "bg-linear-to-br from-[#f8fafc] via-[#eef2ff] to-[#fdf2f8] text-slate-900"
+          : "bg-[linear-gradient(110deg,rgb(7_9_18/0.92)_0%,rgb(18_22_41/0.78)_55%,rgb(7_9_18/0.92)_100%),url('/auth-stadium.png')] bg-cover bg-center text-white"
       }`}
     >
-      {onToggleColorMode && (
-        <button
-          type="button"
-          onClick={onToggleColorMode}
-          aria-label="Toggle color theme"
-          className={`fixed top-4 right-5 z-50 inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-bold shadow-md backdrop-blur-md transition hover:-translate-y-0.5 ${
-            isLight
-              ? "border-slate-200 bg-white/90 text-slate-800 hover:bg-white"
-              : "border-white/20 bg-slate-900/75 text-slate-100 hover:bg-slate-900"
+      {/* Ambient volumetric spotlight beams + subtle sparkles */}
+      <div
+        aria-hidden="true"
+        className="pointer-events-none absolute inset-0 overflow-hidden"
+      >
+        <div
+          className={`absolute -top-40 -left-24 h-[520px] w-[520px] rounded-full blur-[110px] ${
+            isLight ? "bg-indigo-300/35" : "bg-indigo-600/25"
           }`}
-        >
-          <span>{isLight ? "☀️ Light" : "🌙 Dark"}</span>
-          <span className="rounded-full bg-linear-to-r from-indigo-500 to-fuchsia-500 px-2 py-0.5 text-[10px] font-extrabold text-white">
-            Switch
-          </span>
-        </button>
+        />
+        <div
+          className={`absolute -bottom-32 left-1/3 h-[420px] w-[420px] rounded-full blur-[120px] ${
+            isLight ? "bg-fuchsia-300/30" : "bg-fuchsia-600/20"
+          }`}
+        />
+        <div
+          className={`absolute inset-0 opacity-40 ${
+            isLight
+              ? "bg-[conic-gradient(from_210deg_at_22%_12%,rgb(99_102_241/0.12)_0deg,transparent_55deg,rgb(236_72_153/0.1)_110deg,transparent_180deg)]"
+              : "bg-[conic-gradient(from_210deg_at_22%_12%,rgb(56_189_248/0.16)_0deg,transparent_55deg,rgb(217_70_239/0.14)_110deg,transparent_180deg)]"
+          }`}
+        />
+      </div>
+
+      {/* Top-right utility bar */}
+      {onToggleColorMode && (
+        <div className="fixed top-4 right-5 z-50 flex items-center gap-2">
+          <button
+            type="button"
+            onClick={onToggleColorMode}
+            aria-label="Toggle color theme"
+            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-bold shadow-md backdrop-blur-md transition hover:-translate-y-0.5 ${
+              isLight
+                ? "border-slate-200 bg-white/92 text-slate-800 hover:bg-white"
+                : "border-white/20 bg-slate-900/80 text-slate-100 hover:bg-slate-900"
+            }`}
+          >
+            <span>{isLight ? "☀️ Light" : "🌙 Dark"}</span>
+            <span className="rounded-full bg-linear-to-r from-indigo-500 to-fuchsia-500 px-2 py-0.5 text-[10px] font-extrabold text-white">
+              Switch
+            </span>
+          </button>
+        </div>
       )}
 
-      <section className="flex flex-col justify-center gap-4 text-left">
-        <span
-          className={`w-fit rounded-full border px-3.5 py-1.5 text-xs font-bold tracking-wider backdrop-blur-md ${
-            isLight
-              ? "border-indigo-200 bg-white/90 text-indigo-700 shadow-xs"
-              : "border-white/20 bg-slate-900/65 text-slate-200"
-          }`}
-        >
-          LIVE INVENTORY · ZERO OVERBOOKING
-        </span>
+      {/* LEFT PANEL: 3D Stage + Floating Holographic VIP Pass */}
+      <section className="relative z-10 flex flex-col justify-center gap-5 text-left">
+        <div className="flex flex-wrap items-center gap-2.5">
+          <span
+            className={`w-fit rounded-full border px-3.5 py-1.5 text-xs font-bold tracking-wider backdrop-blur-md ${
+              isLight
+                ? "border-indigo-200 bg-white/90 text-indigo-700 shadow-xs"
+                : "border-white/20 bg-slate-900/70 text-slate-200"
+            }`}
+          >
+            LIVE INVENTORY · ZERO OVERBOOKING
+          </span>
+          <span
+            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-extrabold tracking-wide backdrop-blur-md ${
+              isLight
+                ? "border-emerald-200 bg-emerald-50/90 text-emerald-700"
+                : "border-emerald-400/30 bg-emerald-500/15 text-emerald-300"
+            }`}
+          >
+            <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
+            SEATS AVAILABLE
+          </span>
+        </div>
+
         <h1
-          className={`font-display max-w-xl text-4xl leading-tight font-extrabold lg:text-[44px] ${
+          className={`font-display max-w-xl text-4xl leading-tight font-black tracking-tight lg:text-[44px] ${
             isLight
               ? "text-slate-900"
               : "text-white [text-shadow:0_6px_28px_rgb(0_0_0/0.65)]"
@@ -82,24 +124,26 @@ export default function AuthPage({
         >
           Your front-row pass to concerts, summits &amp; live comedy.
         </h1>
+
         <p
-          className={`max-w-lg text-[15px] ${
-            isLight
-              ? "text-slate-600"
-              : "text-slate-200 [text-shadow:0_2px_12px_rgb(0_0_0/0.7)]"
+          className={`max-w-lg text-[15px] leading-relaxed ${
+            isLight ? "text-slate-600" : "text-slate-200"
           }`}
         >
           Reserve verified seats in seconds with row-level inventory locks, instant promo
           discounts, and scannable digital QR tickets.
         </p>
-        <ul className="mt-2 flex flex-wrap gap-2.5">
+
+        <HolographicVipPass isLight={isLight} />
+
+        <ul className="mt-1 flex flex-wrap gap-2.5">
           {FEATURES.map((text) => (
             <li
               key={text}
-              className={`flex items-center gap-2.5 rounded-full border px-3.5 py-2 text-xs font-semibold backdrop-blur-md ${
+              className={`flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold backdrop-blur-md ${
                 isLight
-                  ? "border-slate-200/90 bg-white/85 text-slate-800 shadow-sm"
-                  : "border-white/20 bg-slate-900/70 text-slate-50 shadow-lg"
+                  ? "border-slate-200/90 bg-white/90 text-slate-800 shadow-sm"
+                  : "border-white/20 bg-slate-900/75 text-slate-50 shadow-lg"
               }`}
             >
               <span className="size-2 shrink-0 rounded-full bg-pink-500" />
@@ -109,12 +153,13 @@ export default function AuthPage({
         </ul>
       </section>
 
-      <section className="flex justify-center lg:justify-end">
+      {/* RIGHT PANEL: Glassmorphic Auth Card */}
+      <section className="relative z-10 flex justify-center lg:justify-end">
         <div
-          className={`w-full max-w-[420px] rounded-[22px] border p-7 text-left backdrop-blur-xl ${
+          className={`w-full max-w-[430px] rounded-[24px] border p-7 text-left backdrop-blur-xl ${
             isLight
-              ? "border-slate-200/90 bg-white/95 text-slate-900 shadow-[0_20px_50px_rgb(15_23_42/0.1)]"
-              : "border-white/20 bg-[rgb(20_26_46/0.68)] text-white shadow-[0_24px_60px_rgb(0_0_0/0.65),inset_0_1px_0_rgb(255_255_255/0.18)]"
+              ? "border-slate-200/90 bg-white/95 text-slate-900 shadow-[0_24px_60px_rgb(15_23_42/0.1)]"
+              : "border-white/20 bg-[rgb(15_20_38/0.78)] text-white shadow-[0_24px_60px_rgb(0_0_0/0.7),inset_0_1px_0_rgb(255_255_255/0.18)]"
           }`}
         >
           {onBack && (
@@ -123,7 +168,17 @@ export default function AuthPage({
             </Button>
           )}
 
-          <h2 className="font-display mb-1.5 text-[26px] font-bold">
+          {/* Brand Emblem + Gradient Wordmark */}
+          <div className="mb-3 flex items-center gap-2.5">
+            <span className="grid size-8 place-items-center rounded-xl bg-linear-to-br from-indigo-500 via-fuchsia-500 to-cyan-400 text-xs font-black text-white shadow-md">
+              SP
+            </span>
+            <span className="stagepass-wordmark font-display bg-linear-to-r from-white via-purple-200 to-cyan-200 bg-clip-text text-xl font-black tracking-tight text-transparent">
+              StagePass
+            </span>
+          </div>
+
+          <h2 className="font-display mb-1 text-[24px] font-bold">
             {isSignup ? "Create your StagePass account" : "Welcome back"}
           </h2>
           <p className={`text-[13px] ${isLight ? "text-slate-600" : "text-slate-400"}`}>
@@ -139,8 +194,8 @@ export default function AuthPage({
             role="tablist"
           >
             {[
-              ["signup", "Create Account"],
               ["login", "Sign In"],
+              ["signup", "Create Account"],
             ].map(([value, label]) => (
               <button
                 key={value}
