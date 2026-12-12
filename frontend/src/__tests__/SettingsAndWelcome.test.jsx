@@ -99,13 +99,14 @@ describe("Sidebar, WelcomeBanner, and SettingsPage", () => {
       />
     );
 
-    expect(screen.getByText("Welcome back")).toBeTruthy();
+    expect(screen.getByText("Sign in to manage your bookings or hosted events.")).toBeTruthy();
     expect(screen.getByTestId("holographic-vip-pass")).toBeTruthy();
-    expect(screen.getByText("STAGEPASS · VIP ACCESS")).toBeTruthy();
-    expect(screen.getByText("SECTION A1 · ROW 1 · SEAT 12")).toBeTruthy();
+    expect(screen.getByText("STAGEPASS")).toBeTruthy();
+    expect(screen.getByText("VIP ACCESS")).toBeTruthy();
+    expect(screen.getByText("A1")).toBeTruthy();
 
     fireEvent.click(screen.getByRole("tab", { name: "Create Account" }));
-    expect(screen.getByText("Create your StagePass account")).toBeTruthy();
+    expect(screen.getByText("Create your account to reserve verified seats.")).toBeTruthy();
 
     const toggle = screen.getByRole("button", { name: "Toggle color theme" });
     fireEvent.click(toggle);

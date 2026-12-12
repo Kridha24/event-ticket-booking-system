@@ -7,13 +7,13 @@ import { INPUT_CLASS, TextField } from "./ui/Field";
 const DEMO_ADMIN = { email: "admin@example.com", password: "Admin123!" };
 
 const FEATURES = [
-  "Instant QR Gate passes",
-  "Row-level inventory locks",
-  "1-click cancellation",
+  { icon: "▣", label: "Instant QR Gate passes" },
+  { icon: "🔒", label: "Row-level inventory locks" },
+  { icon: "↺", label: "1-click cancellation" },
 ];
 
 /**
- * Full-screen split-screen 3D-animated showcase login/signup portal
+ * Full-screen 50/50 split-screen 3D stage showcase & glassmorphic auth portal
  * with full Dark & Light theme parity.
  */
 export default function AuthPage({
@@ -27,6 +27,7 @@ export default function AuthPage({
   const [mode, setMode] = useState(initialMode);
   const [form, setForm] = useState({ name: "", email: "", password: "" });
   const [showPassword, setShowPassword] = useState(false);
+  const [helperMsg, setHelperMsg] = useState("");
   const strength = useMemo(() => getPasswordStrength(form.password), [form.password]);
   const isSignup = mode === "signup";
   const isLight = colorMode === "light";
@@ -35,287 +36,338 @@ export default function AuthPage({
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setHelperMsg("");
     await onSubmit(mode, form);
   };
 
   return (
     <div
-      className={`relative grid min-h-screen animate-fade-up items-center gap-10 overflow-hidden px-5 py-12 lg:grid-cols-[1.15fr_0.85fr] lg:px-16 lg:py-12 ${
-        isLight
-          ? "bg-linear-to-br from-[#f8fafc] via-[#eef2ff] to-[#fdf2f8] text-slate-900"
-          : "bg-[linear-gradient(110deg,rgb(7_9_18/0.92)_0%,rgb(18_22_41/0.78)_55%,rgb(7_9_18/0.92)_100%),url('/auth-stadium.png')] bg-cover bg-center text-white"
+      className={`grid min-h-screen animate-fade-up lg:grid-cols-2 ${
+        isLight ? "bg-[#f8fafc] text-slate-900" : "bg-[#070912] text-white"
       }`}
     >
-      {/* Ambient volumetric spotlight beams + subtle sparkles */}
-      <div
-        aria-hidden="true"
-        className="pointer-events-none absolute inset-0 overflow-hidden"
+      {/* LEFT PANEL: 3D Concert Stage + Floating Holographic VIP Pass */}
+      <section
+        className={`relative flex flex-col justify-between overflow-hidden px-6 py-10 sm:px-10 lg:border-r lg:px-12 lg:py-10 ${
+          isLight
+            ? "border-slate-200 bg-linear-to-b from-[#eef2ff] via-[#f8fafc] to-[#fdf2f8]"
+            : "border-white/10 bg-[linear-gradient(180deg,rgb(7_9_18/0.45)_0%,rgb(7_9_18/0.78)_68%,rgb(7_9_18/0.97)_100%),url('/auth-stadium.png')] bg-cover bg-center"
+        }`}
       >
-        <div
-          className={`absolute -top-40 -left-24 h-[520px] w-[520px] rounded-full blur-[110px] ${
-            isLight ? "bg-indigo-300/35" : "bg-indigo-600/25"
-          }`}
-        />
-        <div
-          className={`absolute -bottom-32 left-1/3 h-[420px] w-[420px] rounded-full blur-[120px] ${
-            isLight ? "bg-fuchsia-300/30" : "bg-fuchsia-600/20"
-          }`}
-        />
-        <div
-          className={`absolute inset-0 opacity-40 ${
-            isLight
-              ? "bg-[conic-gradient(from_210deg_at_22%_12%,rgb(99_102_241/0.12)_0deg,transparent_55deg,rgb(236_72_153/0.1)_110deg,transparent_180deg)]"
-              : "bg-[conic-gradient(from_210deg_at_22%_12%,rgb(56_189_248/0.16)_0deg,transparent_55deg,rgb(217_70_239/0.14)_110deg,transparent_180deg)]"
-          }`}
-        />
-      </div>
-
-      {/* Top-right utility bar */}
-      {onToggleColorMode && (
-        <div className="fixed top-4 right-5 z-50 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={onToggleColorMode}
-            aria-label="Toggle color theme"
-            className={`inline-flex items-center gap-2 rounded-full border px-3.5 py-1.5 text-xs font-bold shadow-md backdrop-blur-md transition hover:-translate-y-0.5 ${
+        {/* Volumetric stage spotlight beams */}
+        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
+          <div
+            className={`absolute -top-24 left-1/2 h-[420px] w-[540px] -translate-x-1/2 opacity-55 ${
               isLight
-                ? "border-slate-200 bg-white/92 text-slate-800 hover:bg-white"
-                : "border-white/20 bg-slate-900/80 text-slate-100 hover:bg-slate-900"
+                ? "bg-[conic-gradient(from_165deg_at_50%_0%,rgb(99_102_241/0.18)_0deg,rgb(236_72_153/0.14)_35deg,rgb(34_211_238/0.16)_70deg,transparent_120deg)]"
+                : "bg-[conic-gradient(from_165deg_at_50%_0%,rgb(34_211_238/0.28)_0deg,rgb(251_191_36/0.2)_25deg,rgb(236_72_153/0.24)_55deg,transparent_115deg)]"
             }`}
-          >
-            <span>{isLight ? "☀️ Light" : "🌙 Dark"}</span>
-            <span className="rounded-full bg-linear-to-r from-indigo-500 to-fuchsia-500 px-2 py-0.5 text-[10px] font-extrabold text-white">
-              Switch
-            </span>
-          </button>
-        </div>
-      )}
-
-      {/* LEFT PANEL: 3D Stage + Floating Holographic VIP Pass */}
-      <section className="relative z-10 flex flex-col justify-center gap-5 text-left">
-        <div className="flex flex-wrap items-center gap-2.5">
-          <span
-            className={`w-fit rounded-full border px-3.5 py-1.5 text-xs font-bold tracking-wider backdrop-blur-md ${
-              isLight
-                ? "border-indigo-200 bg-white/90 text-indigo-700 shadow-xs"
-                : "border-white/20 bg-slate-900/70 text-slate-200"
-            }`}
-          >
-            LIVE INVENTORY · ZERO OVERBOOKING
-          </span>
-          <span
-            className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1.5 text-[11px] font-extrabold tracking-wide backdrop-blur-md ${
-              isLight
-                ? "border-emerald-200 bg-emerald-50/90 text-emerald-700"
-                : "border-emerald-400/30 bg-emerald-500/15 text-emerald-300"
-            }`}
-          >
-            <span className="size-1.5 animate-pulse rounded-full bg-emerald-400" />
-            SEATS AVAILABLE
-          </span>
+          />
         </div>
 
-        <h1
-          className={`font-display max-w-xl text-4xl leading-tight font-black tracking-tight lg:text-[44px] ${
-            isLight
-              ? "text-slate-900"
-              : "text-white [text-shadow:0_6px_28px_rgb(0_0_0/0.65)]"
-          }`}
-        >
-          Your front-row pass to concerts, summits &amp; live comedy.
-        </h1>
+        {/* Centerpiece 3D Ticket Pass */}
+        <div className="relative z-10 my-auto py-4">
+          <HolographicVipPass isLight={isLight} />
+        </div>
 
-        <p
-          className={`max-w-lg text-[15px] leading-relaxed ${
-            isLight ? "text-slate-600" : "text-slate-200"
-          }`}
-        >
-          Reserve verified seats in seconds with row-level inventory locks, instant promo
-          discounts, and scannable digital QR tickets.
-        </p>
-
-        <HolographicVipPass isLight={isLight} />
-
-        <ul className="mt-1 flex flex-wrap gap-2.5">
-          {FEATURES.map((text) => (
-            <li
-              key={text}
-              className={`flex items-center gap-2 rounded-full border px-3.5 py-2 text-xs font-semibold backdrop-blur-md ${
+        {/* Bottom Copy, Status Pills & Feature Chips */}
+        <div className="relative z-10 flex flex-col gap-4 text-left">
+          <div className="flex flex-wrap items-center gap-2">
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] font-extrabold tracking-wider uppercase backdrop-blur-md ${
                 isLight
-                  ? "border-slate-200/90 bg-white/90 text-slate-800 shadow-sm"
-                  : "border-white/20 bg-slate-900/75 text-slate-50 shadow-lg"
+                  ? "border-pink-200 bg-white/90 text-pink-700 shadow-xs"
+                  : "border-white/20 bg-slate-900/75 text-slate-200"
               }`}
             >
-              <span className="size-2 shrink-0 rounded-full bg-pink-500" />
-              {text}
-            </li>
-          ))}
-        </ul>
-      </section>
-
-      {/* RIGHT PANEL: Glassmorphic Auth Card */}
-      <section className="relative z-10 flex justify-center lg:justify-end">
-        <div
-          className={`w-full max-w-[430px] rounded-[24px] border p-7 text-left backdrop-blur-xl ${
-            isLight
-              ? "border-slate-200/90 bg-white/95 text-slate-900 shadow-[0_24px_60px_rgb(15_23_42/0.1)]"
-              : "border-white/20 bg-[rgb(15_20_38/0.78)] text-white shadow-[0_24px_60px_rgb(0_0_0/0.7),inset_0_1px_0_rgb(255_255_255/0.18)]"
-          }`}
-        >
-          {onBack && (
-            <Button variant="ghost" size="sm" className="mb-4" onClick={onBack}>
-              ← Back to Events
-            </Button>
-          )}
-
-          {/* Brand Emblem + Gradient Wordmark */}
-          <div className="mb-3 flex items-center gap-2.5">
-            <span className="grid size-8 place-items-center rounded-xl bg-linear-to-br from-indigo-500 via-fuchsia-500 to-cyan-400 text-xs font-black text-white shadow-md">
-              SP
+              <span className="size-1.5 rounded-full bg-pink-500" />
+              LIVE INVENTORY · ZERO OVERBOOKING
             </span>
-            <span className="stagepass-wordmark font-display bg-linear-to-r from-white via-purple-200 to-cyan-200 bg-clip-text text-xl font-black tracking-tight text-transparent">
-              StagePass
+            <span
+              className={`inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-[10px] font-extrabold tracking-wider uppercase backdrop-blur-md ${
+                isLight
+                  ? "border-emerald-200 bg-emerald-50 text-emerald-700"
+                  : "border-emerald-400/35 bg-emerald-500/15 text-emerald-300"
+              }`}
+            >
+              SEATS AVAILABLE: 42 / 500
             </span>
           </div>
 
-          <h2 className="font-display mb-1 text-[24px] font-bold">
-            {isSignup ? "Create your StagePass account" : "Welcome back"}
-          </h2>
-          <p className={`text-[13px] ${isLight ? "text-slate-600" : "text-slate-400"}`}>
-            {isSignup
-              ? "Join in seconds and book your first live show."
-              : "Sign in to manage your bookings or hosted events."}
+          <h1
+            className={`font-display max-w-xl text-3xl leading-tight font-black tracking-tight sm:text-4xl ${
+              isLight ? "text-slate-900" : "text-white"
+            }`}
+          >
+            Your front-row pass to concerts, summits &amp; live comedy.
+          </h1>
+
+          <p
+            className={`max-w-lg text-sm leading-relaxed ${
+              isLight ? "text-slate-600" : "text-slate-300"
+            }`}
+          >
+            Secure real-time seat locks, instant smart promo discounts, and scannable VIP digital
+            gate passes.
           </p>
 
-          <div
-            className={`mt-4 mb-5 grid grid-cols-2 rounded-xl border p-1 ${
-              isLight ? "border-slate-200 bg-slate-100" : "border-white/10 bg-white/8"
-            }`}
-            role="tablist"
-          >
-            {[
-              ["login", "Sign In"],
-              ["signup", "Create Account"],
-            ].map(([value, label]) => (
-              <button
-                key={value}
-                type="button"
-                role="tab"
-                aria-selected={mode === value}
-                onClick={() => setMode(value)}
-                className={`rounded-[9px] p-2 text-[13px] font-bold transition ${
-                  mode === value
-                    ? isLight
-                      ? "bg-white text-indigo-700 shadow-sm"
-                      : "bg-white/20 text-white shadow-md"
-                    : isLight
-                      ? "text-slate-600 hover:text-slate-900"
-                      : "text-slate-400 hover:text-white"
+          <ul className="mt-1 flex flex-wrap gap-2">
+            {FEATURES.map(({ icon, label }) => (
+              <li
+                key={label}
+                className={`inline-flex items-center gap-1.5 rounded-lg border px-3 py-1.5 text-xs font-semibold backdrop-blur-md ${
+                  isLight
+                    ? "border-slate-200 bg-white/90 text-slate-700 shadow-xs"
+                    : "border-white/15 bg-slate-900/80 text-slate-200"
                 }`}
               >
+                <span aria-hidden="true" className="text-[11px] opacity-80">
+                  {icon}
+                </span>
                 {label}
-              </button>
+              </li>
             ))}
-          </div>
+          </ul>
+        </div>
+      </section>
 
-          <form onSubmit={handleSubmit} className="flex flex-col gap-4">
-            {isSignup && (
-              <TextField
-                label="Full Name"
-                type="text"
-                placeholder="Your full name"
-                required
-                value={form.name}
-                onChange={update("name")}
-              />
-            )}
-            <TextField
-              label="Email Address"
-              type="email"
-              placeholder="you@example.com"
-              required
-              value={form.email}
-              onChange={update("email")}
-            />
-
-            <label
-              className={`flex flex-col gap-1.5 text-[13px] font-semibold ${
-                isLight ? "text-slate-800" : "text-slate-200"
+      {/* RIGHT PANEL: Top Utility Bar + Centered Glassmorphic Auth Card */}
+      <section
+        className={`relative flex flex-col justify-between px-6 py-6 sm:px-10 ${
+          isLight
+            ? "bg-linear-to-br from-[#f8fafc] via-[#f1f5f9] to-[#eef2ff]"
+            : "bg-linear-to-br from-[#090c17] via-[#0e1222] to-[#161229]"
+        }`}
+      >
+        {/* Top-right utility bar */}
+        <div className="flex items-center justify-end gap-4 text-xs font-semibold">
+          {onToggleColorMode && (
+            <div
+              className={`inline-flex items-center rounded-full border p-0.5 backdrop-blur-md ${
+                isLight ? "border-slate-200 bg-white shadow-xs" : "border-white/15 bg-white/5"
               }`}
             >
-              <span>Password</span>
-              <div className="relative flex items-center">
-                <input
-                  type={showPassword ? "text" : "password"}
-                  placeholder="Minimum 6 characters"
-                  required
-                  minLength={6}
-                  value={form.password}
-                  onChange={update("password")}
-                  className={`${INPUT_CLASS} pr-16`}
-                />
-                <button
-                  type="button"
-                  onClick={() => setShowPassword(!showPassword)}
-                  className={`absolute right-2.5 text-xs font-bold ${
-                    isLight ? "text-indigo-600" : "text-purple-400"
-                  }`}
-                >
-                  {showPassword ? "Hide" : "Show"}
-                </button>
-              </div>
-              {isSignup && form.password && (
-                <>
-                  <div
-                    className={`mt-1 h-1.5 overflow-hidden rounded-full ${
-                      isLight ? "bg-slate-200" : "bg-white/10"
-                    }`}
-                  >
-                    <div
-                      className="h-full transition-all"
-                      style={{ width: `${strength.score}%`, background: strength.color }}
-                    />
-                  </div>
-                  <span className="text-[11px]" style={{ color: strength.color }}>
-                    Password strength: {strength.label}
-                  </span>
-                </>
-              )}
-            </label>
+              <button
+                type="button"
+                aria-label="Toggle color theme"
+                onClick={onToggleColorMode}
+                className={`rounded-full px-3 py-1 text-xs font-bold transition ${
+                  isLight ? "text-slate-800 hover:bg-slate-100" : "text-slate-100 hover:bg-white/10"
+                }`}
+              >
+                {isLight ? "☀️ Light · Switch to Dark" : "🌙 Dark · Switch to Light"}
+              </button>
+            </div>
+          )}
+          <button
+            type="button"
+            onClick={() => setHelperMsg("Sign in or create an account to browse live events.")}
+            className={isLight ? "text-slate-600 hover:text-slate-900" : "text-slate-400 hover:text-white"}
+          >
+            Explore Events
+          </button>
+          <button
+            type="button"
+            onClick={() => setHelperMsg("Use Auto-fill below for instant Evaluator Admin access.")}
+            className={isLight ? "text-slate-600 hover:text-slate-900" : "text-slate-400 hover:text-white"}
+          >
+            Help
+          </button>
+        </div>
 
-            <Button type="submit" size="lg" disabled={loading}>
-              {loading
-                ? "Please wait..."
-                : isSignup
-                  ? "Create Account & Continue →"
-                  : "Sign In to StagePass →"}
-            </Button>
-          </form>
-
+        {/* Centered Glassmorphic Card */}
+        <div className="my-auto flex justify-center py-6">
           <div
-            className={`mt-5 flex items-center justify-between gap-2.5 rounded-xl border px-3.5 py-3 text-xs ${
+            className={`w-full max-w-[420px] rounded-[24px] border p-7 text-left backdrop-blur-xl ${
               isLight
-                ? "border-slate-200 bg-slate-50 text-slate-800"
-                : "border-white/15 bg-white/5 text-white"
+                ? "border-slate-200/90 bg-white/95 text-slate-900 shadow-[0_24px_60px_rgb(15_23_42/0.09)]"
+                : "border-white/15 bg-[rgb(19_23_38/0.78)] text-white shadow-[0_24px_64px_rgb(0_0_0/0.65),inset_0_1px_0_rgb(255_255_255/0.14)]"
             }`}
           >
-            <div>
-              <strong className="block">Evaluator Admin Access</strong>
-              <span className={isLight ? "text-slate-600" : "text-slate-400"}>
-                {DEMO_ADMIN.email} / {DEMO_ADMIN.password}
-              </span>
+            {onBack && (
+              <Button variant="ghost" size="sm" className="mb-3" onClick={onBack}>
+                ← Back to Events
+              </Button>
+            )}
+
+            {/* Centered Brand Header */}
+            <div className="mb-5 text-center">
+              <div className="mb-1.5 flex items-center justify-center gap-2.5">
+                <span className="grid size-8 place-items-center rounded-xl bg-linear-to-br from-indigo-500 via-fuchsia-500 to-cyan-400 text-xs font-black text-white shadow-md">
+                  SP
+                </span>
+                <span className="stagepass-wordmark font-display bg-linear-to-r from-white via-purple-200 to-cyan-200 bg-clip-text text-2xl font-black tracking-tight text-transparent">
+                  StagePass
+                </span>
+              </div>
+              <p className={`text-xs ${isLight ? "text-slate-600" : "text-slate-400"}`}>
+                {isSignup
+                  ? "Create your account to reserve verified seats."
+                  : "Sign in to manage your bookings or hosted events."}
+              </p>
             </div>
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                setMode("login");
-                setForm({ name: "", ...DEMO_ADMIN });
-              }}
+
+            {/* Segmented Sign In / Create Account Tabs */}
+            <div
+              className={`mb-5 grid grid-cols-2 rounded-full border p-1 ${
+                isLight ? "border-slate-200 bg-slate-100" : "border-white/10 bg-white/5"
+              }`}
+              role="tablist"
             >
-              Auto-fill
-            </Button>
+              {[
+                ["login", "Sign In"],
+                ["signup", "Create Account"],
+              ].map(([value, label]) => (
+                <button
+                  key={value}
+                  type="button"
+                  role="tab"
+                  aria-selected={mode === value}
+                  onClick={() => setMode(value)}
+                  className={`rounded-full py-2 text-xs font-bold transition ${
+                    mode === value
+                      ? isLight
+                        ? "bg-white text-indigo-700 shadow-sm"
+                        : "bg-white/15 text-white shadow-sm"
+                      : isLight
+                        ? "text-slate-600 hover:text-slate-900"
+                        : "text-slate-400 hover:text-white"
+                  }`}
+                >
+                  {label}
+                </button>
+              ))}
+            </div>
+
+            <form onSubmit={handleSubmit} className="flex flex-col gap-3.5">
+              {isSignup && (
+                <TextField
+                  label="Full Name"
+                  type="text"
+                  placeholder="Your full name"
+                  required
+                  value={form.name}
+                  onChange={update("name")}
+                />
+              )}
+
+              <label
+                className={`flex flex-col gap-1.5 text-[13px] font-semibold ${
+                  isLight ? "text-slate-800" : "text-slate-200"
+                }`}
+              >
+                <span>Email Address</span>
+                <div className="relative flex items-center">
+                  <span aria-hidden="true" className="pointer-events-none absolute left-3 text-xs opacity-60">
+                    ✉
+                  </span>
+                  <input
+                    type="email"
+                    placeholder="you@example.com"
+                    required
+                    value={form.email}
+                    onChange={update("email")}
+                    className={`${INPUT_CLASS} pl-8`}
+                  />
+                </div>
+              </label>
+
+              <label
+                className={`flex flex-col gap-1.5 text-[13px] font-semibold ${
+                  isLight ? "text-slate-800" : "text-slate-200"
+                }`}
+              >
+                <span>Password</span>
+                <div className="relative flex items-center">
+                  <span aria-hidden="true" className="pointer-events-none absolute left-3 text-xs opacity-60">
+                    🔒
+                  </span>
+                  <input
+                    type={showPassword ? "text" : "password"}
+                    placeholder="••••••••"
+                    required
+                    minLength={6}
+                    value={form.password}
+                    onChange={update("password")}
+                    className={`${INPUT_CLASS} pr-16 pl-8`}
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className={`absolute right-2.5 rounded-md border px-2 py-0.5 text-[11px] font-bold ${
+                      isLight
+                        ? "border-slate-200 bg-slate-100 text-indigo-700"
+                        : "border-white/15 bg-white/10 text-slate-200"
+                    }`}
+                  >
+                    {showPassword ? "Hide" : "Show"}
+                  </button>
+                </div>
+                <span className={`text-[11px] ${isLight ? "text-slate-500" : "text-slate-400"}`}>
+                  Minimum 6 characters
+                </span>
+                {isSignup && form.password && (
+                  <>
+                    <div
+                      className={`mt-0.5 h-1.5 overflow-hidden rounded-full ${
+                        isLight ? "bg-slate-200" : "bg-white/10"
+                      }`}
+                    >
+                      <div
+                        className="h-full transition-all"
+                        style={{ width: `${strength.score}%`, background: strength.color }}
+                      />
+                    </div>
+                    <span className="text-[11px]" style={{ color: strength.color }}>
+                      Password strength: {strength.label}
+                    </span>
+                  </>
+                )}
+              </label>
+
+              <Button type="submit" size="lg" disabled={loading} className="mt-1">
+                {loading
+                  ? "Please wait..."
+                  : isSignup
+                    ? "Create Account & Continue →"
+                    : "Sign In to StagePass →"}
+              </Button>
+            </form>
+
+            {helperMsg && (
+              <p className="mt-3 rounded-xl border border-indigo-400/30 bg-indigo-500/10 px-3 py-2 text-center text-xs text-indigo-300">
+                {helperMsg}
+              </p>
+            )}
+
+            <div className="mt-4 flex flex-col items-center gap-1.5 text-center text-xs">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("login");
+                  setForm({ name: "", ...DEMO_ADMIN });
+                }}
+                className={`font-mono transition hover:underline ${
+                  isLight ? "text-slate-600 hover:text-indigo-700" : "text-slate-400 hover:text-cyan-300"
+                }`}
+              >
+                {DEMO_ADMIN.email} / {DEMO_ADMIN.password} (Auto-fill)
+              </button>
+              <button
+                type="button"
+                onClick={() => setHelperMsg("Contact your StagePass admin or register a new account.")}
+                className={`font-semibold hover:underline ${
+                  isLight ? "text-indigo-600" : "text-indigo-300"
+                }`}
+              >
+                Forgot password?
+              </button>
+            </div>
           </div>
+        </div>
+
+        <div className={`text-center text-[11px] ${isLight ? "text-slate-500" : "text-slate-500"}`}>
+          Protected by JWT &amp; PostgreSQL Row Locks
         </div>
       </section>
     </div>
