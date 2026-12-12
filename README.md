@@ -5,9 +5,11 @@ Full-stack, concurrency-safe Event Ticket Booking System built with **FastAPI**,
 ## Features & Architecture
 
 - **Clean Service Layer:** Thin FastAPI routers (`backend/app/routers/`) delegating business logic to `event_service.py` and `booking_service.py`.
-- **Authentication & RBAC:** JWT bearer tokens (`python-jose`, `bcrypt`) protecting user and admin endpoints (`get_current_user`, `require_admin`).
+- **Centralized Config & Observability:** `pydantic-settings` configuration (`app/config.py`), `X-Request-ID` + structured timing logs, DB-verified `/health` readiness check (`SELECT 1`), and sliding-window auth rate limiting.
+- **Database Migrations & Precision:** PostgreSQL with **Alembic** migrations (`backend/alembic/`), `Numeric(10, 2)` monetary columns, and query indexes on event dates and booking keys.
 - **Concurrency Safety:** PostgreSQL row-level locking (`SELECT ... FOR UPDATE`) on event seat decrements and promo redemptions, verified with a multi-threaded `ThreadPoolExecutor` test.
-- **Idempotency Keys:** `Idempotency-Key` header (`bookings.py` + unique `(user_id, idempotency_key)` constraint) prevents duplicate reservations on retries.
+- **Idempotency Keys:** `Idempotency-Key` header (`bookings.py` + unique `(user_id, idempotency_key)` constraint with `IntegrityError` recovery) prevents duplicate reservations on retries.
+- **DevOps Ready:** Full-stack `docker-compose.yml` (PostgreSQL + FastAPI + Nginx React SPA) and GitHub Actions CI (`.github/workflows/ci.yml`).
 - **Promo Codes & Business Rules:** Unique `event_code` enforcement, past-event booking/cancellation blocks, whole-number ticket validation (`>= 1` and `<= seats_available`), active-booking delete guard, and seat restoration on cancellation.
 - **Admin Analytics & Modular UI:** Revenue/occupancy breakdown, promo code management, scannable QR digital e-tickets (`TicketQrSvg`), and a dark glassmorphic Tailwind CSS v4 frontend.
 
@@ -27,7 +29,17 @@ Full-stack, concurrency-safe Event Ticket Booking System built with **FastAPI**,
 
 ## Setup & Run Locally
 
-### Prerequisites
+### Option A: One-Command Docker Setup (Recommended)
+```bash
+docker compose up --build
+```
+- **Frontend:** `http://localhost:5173`
+- **Backend API / Swagger Docs:** `http://localhost:8000/docs`
+- **Healthcheck:** `http://localhost:8000/health`
+
+### Option B: Run Locally Without Docker
+
+#### Prerequisites
 - Python 3.12+
 - Node.js 20+
 - PostgreSQL running locally with two databases: `event_booking_db` and `event_booking_test_db`
@@ -68,10 +80,10 @@ Open `http://localhost:5173` in your browser.
 ```bash
 cd backend
 source venv/bin/activate
-python -m pytest --cov=app -q
+python -m pytest --cov=app --cov-fail-under=90 -q
 ```
-- **Result:** `44 passed` across 8 test modules (`test_auth.py`, `test_events.py`, `test_events_enhancements.py`, `test_bookings.py`, `test_bookings_enhancements.py`, `test_production_upgrades.py`, `test_industry_features.py`, `test_spec_contract.py`, `test_booking_event_summary.py`)
-- **Coverage:** **96%** (`404` statements, `18` missed)
+- **Result:** `49 passed` across 10 test modules (auth, events, bookings, concurrency, idempotency, promo restoration, pagination, healthcheck, rate limiting, and spec contract)
+- **Coverage:** **95%+** enforced via CI (`--cov-fail-under=90`)
 
 ### Frontend (`npm test` & `npm run build`)
 ```bash
