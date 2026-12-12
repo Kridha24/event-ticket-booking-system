@@ -3,7 +3,7 @@ import { api } from "./api";
 import AccountDrawer from "./components/AccountDrawer";
 import AdminDashboard from "./components/AdminDashboard";
 import AuroraBackground from "./components/AuroraBackground";
-import AuthModal from "./components/AuthModal";
+import AuthPage from "./components/AuthPage";
 import BookingCard from "./components/BookingCard";
 import ETicketModal from "./components/ETicketModal";
 import EventCard from "./components/EventCard";
@@ -376,6 +376,23 @@ export default function App() {
       <AuroraBackground theme={theme} colorMode={colorMode} motionEnabled={motionEnabled} />
       <Toast notice={notice} />
 
+      {!user && authModalOpen ? (
+        <AuthPage
+          key={authMode}
+          initialMode={authMode}
+          loading={authLoading}
+          colorMode={colorMode}
+          onToggleColorMode={() =>
+            handleColorModeChange(colorMode === "dark" ? "light" : "dark")
+          }
+          onSubmit={handleAuthSubmit}
+          onBack={() => {
+            setAuthModalOpen(false);
+            setPendingIntent(null);
+          }}
+        />
+      ) : (
+        <>
       <TopNavbar
         user={user}
         activeTab={activeTab}
@@ -861,19 +878,6 @@ export default function App() {
         }}
       />
 
-      <AuthModal
-        key={authMode}
-        open={authModalOpen}
-        initialMode={authMode}
-        loading={authLoading}
-        colorMode={colorMode}
-        onClose={() => {
-          setAuthModalOpen(false);
-          setPendingIntent(null);
-        }}
-        onSubmit={handleAuthSubmit}
-      />
-
       {offersOpen && (
         <Modal title="Active StagePass Offers" onClose={() => setOffersOpen(false)}>
           <div className="flex flex-col gap-3">
@@ -943,6 +947,8 @@ export default function App() {
             </div>
           </form>
         </Modal>
+      )}
+        </>
       )}
     </div>
   );
