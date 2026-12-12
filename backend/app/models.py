@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import Boolean, Column, DateTime, Float, ForeignKey, Integer, Numeric, String, UniqueConstraint
+from sqlalchemy import JSON, Boolean, Column, DateTime, Float, ForeignKey, Integer, Numeric, String, UniqueConstraint
 from sqlalchemy.orm import relationship
 from app.database import Base
 
@@ -67,6 +67,7 @@ class SeatHold(Base):
     )
     tier_name = Column(String, nullable=True)
     quantity = Column(Integer, nullable=False)
+    seat_labels = Column(JSON, default=list, nullable=False)
     expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
     released = Column(Boolean, default=False, nullable=False)
 
@@ -121,6 +122,7 @@ class Booking(Base):
     total_price = Column(Numeric(10, 2), nullable=False)
     promo_code = Column(String, nullable=True)
     tier_name = Column(String, nullable=True)
+    seat_labels = Column(JSON, default=list, nullable=False)
     idempotency_key = Column(String, nullable=True)
     booked_at = Column(
         DateTime(timezone=True),

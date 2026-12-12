@@ -232,6 +232,11 @@ export default function AdminDashboard({
               <div className="mt-1 text-slate-200">
                 {scanResult.event_name} · {scanResult.attendee_name || scanResult.attendee_email} ·{" "}
                 {scanResult.tickets} ticket(s)
+                {scanResult.seat_labels?.length > 0 && (
+                  <span className="ml-1 font-mono font-bold text-lime-300">
+                    ({scanResult.seat_labels.join(", ")})
+                  </span>
+                )}
               </div>
             )}
           </div>

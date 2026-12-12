@@ -10,6 +10,7 @@ from app.schemas import (
     EventBookRequest,
     EventCreate,
     EventResponse,
+    EventSeatsResponse,
     EventUpdate,
     SeatHoldRequest,
     SeatHoldResponse,
@@ -61,6 +62,11 @@ def search_events(
 @router.get("/analytics")
 def events_analytics(db: Session = Depends(get_db), _: User = Depends(require_admin)):
     return event_service.get_events_analytics(db)
+
+
+@router.get("/{event_id}/seats", response_model=EventSeatsResponse)
+def get_event_seats(event_id: int, db: Session = Depends(get_db)):
+    return booking_service.get_event_seats_layout(db, event_id)
 
 
 @router.post("/{event_id}/hold", response_model=SeatHoldResponse, status_code=status.HTTP_201_CREATED)
@@ -116,6 +122,7 @@ def book_event_tickets(
         tickets=payload.tickets,
         promo_code=payload.promo_code,
         tier_name=payload.tier_name,
+        seat_labels=payload.seat_labels,
     )
     return booking_service.create_booking(db, current_user, booking_payload, idempotency_key)
 

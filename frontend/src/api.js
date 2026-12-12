@@ -31,6 +31,7 @@ export const api = {
   updateProfile: (payload) =>
     request("/api/auth/me", { method: "PUT", body: JSON.stringify(payload) }),
   getEvents: () => request("/api/events"),
+  getEventSeats: (eventId) => request(`/api/events/${eventId}/seats`),
   searchEvents: (params = {}) => {
     const query = new URLSearchParams();
     Object.entries(params).forEach(([k, v]) => {

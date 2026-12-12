@@ -80,7 +80,14 @@ export default function ETicketModal({ booking, holder, onClose }) {
                 </div>
               </div>
               <div className="mt-4 grid grid-cols-2 gap-2.5 border-t border-dashed border-slate-200 pt-3 text-[13px]">
-                <Detail label="Admit">{booking.tickets} Guest(s)</Detail>
+                <Detail label="Admit">
+                  {booking.tickets} Guest(s)
+                  {booking.seat_labels?.length > 0 && (
+                    <span className="mt-0.5 block font-mono text-[11px] text-indigo-700">
+                      SEATS: {booking.seat_labels.join(", ")}
+                    </span>
+                  )}
+                </Detail>
                 <Detail label="Amount Paid">{formatINR(booking.total_price)}</Detail>
                 <Detail label="Holder">{holder}</Detail>
                 <Detail label="Gate Token">
@@ -125,6 +132,14 @@ export default function ETicketModal({ booking, holder, onClose }) {
                     <span className="block text-[10px] text-slate-400">Gate Token</span>
                     <code className="font-mono text-[11px] text-cyan-300">{token}</code>
                   </div>
+                  {booking.seat_labels?.length > 0 && (
+                    <div className="col-span-2">
+                      <span className="block text-[10px] text-slate-400">Reserved Seats / Tables</span>
+                      <strong className="font-mono text-lime-300">
+                        {booking.seat_labels.join(", ")}
+                      </strong>
+                    </div>
+                  )}
                 </div>
               </div>
               <p className="rounded-xl border border-white/10 bg-white/5 p-2.5 text-[11px] leading-relaxed text-slate-300">

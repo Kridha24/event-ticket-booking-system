@@ -121,7 +121,7 @@ class EventBookRequest(BaseModel):
     tickets: StrictInt = Field(..., gt=0)
     promo_code: str | None = None
     tier_name: str | None = None
-    tier_name: str | None = None
+    seat_labels: list[str] = Field(default_factory=list)
 
 
 class BookingCreate(BaseModel):
@@ -129,7 +129,7 @@ class BookingCreate(BaseModel):
     tickets: StrictInt = Field(..., gt=0)
     promo_code: str | None = None
     tier_name: str | None = None
-    tier_name: str | None = None
+    seat_labels: list[str] = Field(default_factory=list)
 
 
 class BookingEventSummary(BaseModel):
@@ -153,6 +153,7 @@ class BookingResponse(BaseModel):
     total_price: float
     promo_code: str | None = None
     tier_name: str | None = None
+    seat_labels: list[str] = Field(default_factory=list)
     booked_at: datetime
     status: str
     pass_signature: str | None = None
@@ -175,12 +176,14 @@ class VerifyPassResponse(BaseModel):
     attendee_email: str | None = None
     event_name: str | None = None
     tickets: int | None = None
+    seat_labels: list[str] = Field(default_factory=list)
     checked_in_at: datetime | None = None
 
 
 class SeatHoldRequest(BaseModel):
     tickets: StrictInt = Field(..., gt=0)
     tier_name: str | None = None
+    seat_labels: list[str] = Field(default_factory=list)
 
 
 class SeatHoldResponse(BaseModel):
@@ -189,10 +192,31 @@ class SeatHoldResponse(BaseModel):
     user_id: int
     tier_name: str | None = None
     quantity: int
+    seat_labels: list[str] = Field(default_factory=list)
     expires_at: datetime
     released: bool
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class SeatZoneSchema(BaseModel):
+    tier_name: str
+    price: float
+    seats_total: int
+    seats_available: int
+    rows: list[str]
+    seats_per_row: int
+    seat_prefix: str
+
+
+class EventSeatsResponse(BaseModel):
+    event_id: int
+    category: str
+    layout_type: str
+    screen_label: str
+    zones: list[SeatZoneSchema]
+    booked_seats: list[str]
+    held_seats: list[str]
 
 
 class WaitlistJoinRequest(BaseModel):

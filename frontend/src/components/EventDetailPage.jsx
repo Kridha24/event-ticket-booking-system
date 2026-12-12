@@ -4,6 +4,7 @@ import { getCategoryMeta } from "../lib/categories";
 import { getEventBannerImage } from "../lib/eventArtwork";
 import { getEventStatus } from "../lib/events";
 import { formatEventDate, formatINR } from "../lib/format";
+import SeatMap3D from "./SeatMap3D";
 import Button from "./ui/Button";
 import { INPUT_CLASS } from "./ui/Field";
 import { Panel } from "./ui/Layout";
@@ -22,7 +23,14 @@ const DEFAULT_OFFERS = [
  * Displays complete event info, attendee profile details, available offers/discounts,
  * live price breakdown, quantity selector, and booking confirmation.
  */
-export default function EventDetailPage({ event, user, now, onBack, onBook }) {
+export default function EventDetailPage({
+  event,
+  user,
+  now,
+  colorMode = "dark",
+  onBack,
+  onBook,
+}) {
   const status = getEventStatus(event, now);
   const tiers = event.tiers ?? [];
   const [selectedTierName, setSelectedTierName] = useState(
@@ -31,10 +39,25 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
   const activeTier = tiers.find((t) => t.name === selectedTierName) ?? null;
 
   const [qty, setQty] = useState(1);
+  const [selectedSeats, setSelectedSeats] = useState([]);
+  const [seatLayout, setSeatLayout] = useState(null);
   const [promo, setPromo] = useState("");
   const [offers, setOffers] = useState(DEFAULT_OFFERS);
   const [submitting, setSubmitting] = useState(false);
   const [holdSecondsLeft, setHoldSecondsLeft] = useState(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getEventSeats?.(event.id)
+      ?.then((data) => {
+        if (!cancelled && data?.zones) setSeatLayout(data);
+      })
+      ?.catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [event.id]);
 
   useEffect(() => {
     if (!user) return undefined;
@@ -63,6 +86,7 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
       .createHold(event.id, {
         tickets: qty,
         ...(activeTier ? { tier_name: activeTier.name } : {}),
+        ...(selectedSeats.length > 0 ? { seat_labels: selectedSeats } : {}),
       })
       .then((res) => {
         if (cancelled || !res?.expires_at) return;
@@ -76,7 +100,7 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
     return () => {
       cancelled = true;
     };
-  }, [event.id, qty, activeTier?.name, canBookSelection, user]);
+  }, [event.id, qty, activeTier?.name, selectedSeats, canBookSelection, user]);
 
   useEffect(() => {
     if (holdSecondsLeft === null || holdSecondsLeft <= 0) return undefined;
@@ -106,10 +130,27 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
   const estDiscount = matchedOffer ? Math.round((subtotal * matchedOffer.discount_pct) / 100) : 0;
   const estTotal = Math.max(0, subtotal - estDiscount);
 
+  const handleToggleSeat = (label, zone) => {
+    if (tiers.length > 0 && zone.tier_name !== "Standard" && zone.tier_name !== selectedTierName) {
+      setSelectedTierName(zone.tier_name);
+      setSelectedSeats([label]);
+      setQty(1);
+      return;
+    }
+    setSelectedSeats((prev) => {
+      const exists = prev.includes(label);
+      const next = exists ? prev.filter((s) => s !== label) : [...prev, label];
+      setQty(next.length > 0 ? clampQty(next.length) : 1);
+      return next;
+    });
+  };
+
   const handleConfirm = async () => {
     setSubmitting(true);
     try {
-      if (activeTier) {
+      if (selectedSeats.length > 0) {
+        await onBook(event, qty, promo.trim(), activeTier?.name ?? null, selectedSeats);
+      } else if (activeTier) {
         await onBook(event, qty, promo.trim(), activeTier.name);
       } else {
         await onBook(event, qty, promo.trim());
@@ -180,6 +221,7 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
                       disabled={sold}
                       onClick={() => {
                         setSelectedTierName(tier.name);
+                        setSelectedSeats([]);
                         setQty(1);
                       }}
                       className={`rounded-2xl border p-3.5 text-left transition ${
@@ -202,6 +244,39 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
                 })}
               </div>
             </Panel>
+          )}
+
+          {/* Interactive 3D Seat & Table Selector */}
+          {seatLayout && (
+            <div className="flex flex-col gap-3">
+              <SeatMap3D
+                layout={seatLayout}
+                selectedTierName={selectedTierName}
+                selectedSeats={selectedSeats}
+                onToggleSeat={handleToggleSeat}
+                colorMode={colorMode}
+                disabled={status.isStarted || status.isSoldOut}
+              />
+              {selectedSeats.length > 0 && (
+                <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-lime-400/40 bg-lime-400/10 px-4 py-3 text-xs">
+                  <div>
+                    <span className="font-bold text-lime-400">
+                      Selected ({selectedSeats.length}):{" "}
+                    </span>
+                    <span className="font-mono font-bold text-white">
+                      {selectedSeats.join(", ")}
+                    </span>
+                  </div>
+                  <Button
+                    size="sm"
+                    disabled={!canBookSelection || submitting}
+                    onClick={handleConfirm}
+                  >
+                    Proceed to Instant Checkout · {formatINR(estTotal)} →
+                  </Button>
+                </div>
+              )}
+            </div>
           )}
 
           {/* Attendee / User Details */}

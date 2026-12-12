@@ -293,7 +293,7 @@ export default function App() {
     });
   };
 
-  const handleBook = async (event, qty, promo, tierName = null) => {
+  const handleBook = async (event, qty, promo, tierName = null, seatLabels = []) => {
     if (!user) {
       openAuth("login", "book");
       return false;
@@ -304,6 +304,7 @@ export default function App() {
         tickets: qty,
         ...(promo ? { promo_code: promo } : {}),
         ...(tierName ? { tier_name: tierName } : {}),
+        ...(seatLabels?.length ? { seat_labels: seatLabels } : {}),
       });
       await refreshAll();
       setSelectedEvent(null);
@@ -408,6 +409,7 @@ export default function App() {
               event={events.find((e) => e.id === selectedEvent.id) ?? selectedEvent}
               user={user}
               now={now}
+              colorMode={colorMode}
               onBack={() => setSelectedEvent(null)}
               onBook={handleBook}
             />

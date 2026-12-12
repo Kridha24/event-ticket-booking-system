@@ -3,7 +3,7 @@ import time
 import uuid
 from fastapi import Depends, FastAPI, HTTPException, Request, status
 from fastapi.middleware.cors import CORSMiddleware
-from sqlalchemy import text
+from sqlalchemy import inspect, text
 from sqlalchemy.orm import Session
 from app import models  # noqa: F401
 from app.config import settings
@@ -18,6 +18,13 @@ logger = logging.getLogger("stagepass.api")
 
 if not settings.skip_create_all:
     Base.metadata.create_all(bind=engine)
+    inspector = inspect(engine)
+    for table_name in ("bookings", "seat_holds"):
+        if table_name in inspector.get_table_names():
+            cols = {c["name"] for c in inspector.get_columns(table_name)}
+            if "seat_labels" not in cols:
+                with engine.begin() as conn:
+                    conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN seat_labels JSON DEFAULT '[]'"))
 
 app = FastAPI(title="Event Ticket Booking System")
 
