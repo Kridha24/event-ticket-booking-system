@@ -88,11 +88,18 @@
   background-color: #f4f6fc;
 }
 
+[data-theme="light"] aside,
+[data-theme="light"] header {
+  background-color: rgb(255 255 255 / 0.88) !important;
+  border-color: rgb(15 23 42 / 0.1) !important;
+  color: #0f172a;
+}
+
 [data-theme="light"] .bg-ink-950,
 [data-theme="light"] .bg-ink-950\/70,
 [data-theme="light"] .bg-ink-950\/80,
 [data-theme="light"] .bg-ink-950\/85 {
-  background-color: rgb(255 255 255 / 0.85) !important;
+  background-color: rgb(255 255 255 / 0.88) !important;
   color: #0f172a;
 }
 
@@ -102,7 +109,7 @@
 [data-theme="light"] .bg-ink-850\/85,
 [data-theme="light"] .bg-ink-850\/90,
 [data-theme="light"] .bg-ink-800 {
-  background-color: rgb(255 255 255 / 0.9) !important;
+  background-color: rgb(255 255 255 / 0.92) !important;
   color: #0f172a;
   border-color: rgb(15 23 42 / 0.1) !important;
 }
@@ -120,6 +127,10 @@
   color: #64748b !important;
 }
 
+[data-theme="light"] .text-purple-300 {
+  color: #7c3aed !important;
+}
+
 [data-theme="light"] .border-white\/10,
 [data-theme="light"] .border-white\/15,
 [data-theme="light"] .border-white\/20 {
@@ -132,14 +143,45 @@
   background-color: rgb(15 23 42 / 0.05) !important;
 }
 
+/* Inputs, selects & textareas in light mode */
+[data-theme="light"] input:not([type="checkbox"]):not([type="radio"]),
+[data-theme="light"] select,
+[data-theme="light"] textarea {
+  color: #0f172a !important;
+  background-color: rgb(255 255 255 / 0.92) !important;
+  border-color: rgb(15 23 42 / 0.15) !important;
+}
+
+[data-theme="light"] input::placeholder,
+[data-theme="light"] textarea::placeholder {
+  color: #64748b !important;
+}
+
+[data-theme="light"] input[type="date"],
+[data-theme="light"] input[type="datetime-local"] {
+  color-scheme: light;
+}
+
+/* Preserve white text on dark image overlays, gradient buttons & dark hero banners */
+[data-theme="light"] .bg-slate-900\/70,
+[data-theme="light"] .bg-slate-900\/70.text-white,
 [data-theme="light"] .bg-linear-to-br.from-indigo-600.to-pink-500,
 [data-theme="light"] .bg-linear-to-r,
-[data-theme="light"] .bg-linear-to-br.from-indigo-950\/90 {
+[data-theme="light"] .bg-linear-to-br.from-indigo-950\/90,
+[data-theme="light"] .bg-linear-to-br.from-indigo-950\/90 .text-white,
+[data-theme="light"] .bg-linear-to-br.from-indigo-950\/90 h1,
+[data-theme="light"] .bg-linear-to-br.from-indigo-950\/90 p,
+[data-theme="light"] .bg-linear-to-br.from-indigo-950\/90 .text-slate-200\/90,
+[data-theme="light"] .bg-linear-to-br.from-indigo-500,
+[data-theme="light"] .bg-linear-to-br.from-cyan-500,
+[data-theme="light"] .bg-linear-to-br.from-fuchsia-500,
+[data-theme="light"] .bg-linear-to-br.from-amber-500,
+[data-theme="light"] .bg-linear-to-br.from-emerald-500,
+[data-theme="light"] .bg-linear-to-br.from-violet-500 {
   color: #ffffff !important;
 }
 
-[data-theme="light"] .bg-linear-to-br.from-indigo-950\/90 h1,
-[data-theme="light"] .bg-linear-to-br.from-indigo-950\/90 p,
-[data-theme="light"] .bg-linear-to-br.from-indigo-950\/90 .text-white {
-  color: #ffffff !important;
+/* Keep the StagePass brand gradient text vibrant in light mode */
+[data-theme="light"] .bg-clip-text.text-transparent {
+  -webkit-text-fill-color: transparent;
 }
