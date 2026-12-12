@@ -1,11 +1,11 @@
 from datetime import datetime
-from pydantic import BaseModel, EmailStr, Field, StrictInt
+from pydantic import BaseModel, ConfigDict, EmailStr, Field, StrictInt
 
 
 class UserRegister(BaseModel):
-    name: str
+    name: str = Field(..., min_length=1)
     email: EmailStr
-    password: str
+    password: str = Field(..., min_length=6)
 
 
 class UserLogin(BaseModel):
@@ -19,7 +19,7 @@ class UserResponse(BaseModel):
     email: EmailStr
     role: str
 
-    model_config = {"from_attributes": True}
+    model_config = ConfigDict(from_attributes=True)
 
 
 class TokenResponse(BaseModel):
@@ -28,23 +28,23 @@ class TokenResponse(BaseModel):
 
 
 class EventCreate(BaseModel):
-    event_code: str
-    name: str
-    venue: str
-    category: str
+    event_code: str = Field(..., min_length=1)
+    name: str = Field(..., min_length=1)
+    venue: str = Field(..., min_length=1)
+    category: str = Field(..., min_length=1)
     date_time: datetime
     ticket_price: float = Field(..., ge=0)
-    seats_available: int = Field(..., ge=0)
+    seats_available: StrictInt = Field(..., ge=0)
 
 
 class EventUpdate(BaseModel):
-    event_code: str
-    name: str
-    venue: str
-    category: str
+    event_code: str = Field(..., min_length=1)
+    name: str = Field(..., min_length=1)
+    venue: str = Field(..., min_length=1)
+    category: str = Field(..., min_length=1)
     date_time: datetime
     ticket_price: float = Field(..., ge=0)
-    seats_available: int = Field(..., ge=0)
+    seats_available: StrictInt = Field(..., ge=0)
 
 
 class AddSeatsRequest(BaseModel):
@@ -61,12 +61,29 @@ class EventResponse(BaseModel):
     ticket_price: float
     seats_available: int
 
-    model_config = {"from_attributes": True}
+    model_config = ConfigDict(from_attributes=True)
+
+
+class PromoCreate(BaseModel):
+    code: str = Field(..., min_length=2, max_length=32)
+    discount_pct: float = Field(..., gt=0, le=100)
+    max_uses: StrictInt = Field(..., gt=0)
+
+
+class PromoResponse(BaseModel):
+    id: int
+    code: str
+    discount_pct: float
+    max_uses: int
+    used_count: int
+
+    model_config = ConfigDict(from_attributes=True)
 
 
 class BookingCreate(BaseModel):
     event_id: int
-    tickets: StrictInt = Field(..., gt=0)
+    tickets: StrictInt = Field(..., gt=0, le=6)
+    promo_code: str | None = None
 
 
 class BookingResponse(BaseModel):
@@ -75,7 +92,8 @@ class BookingResponse(BaseModel):
     event_id: int
     tickets: int
     total_price: float
+    promo_code: str | None = None
     booked_at: datetime
     status: str
 
-    model_config = {"from_attributes": True}
+    model_config = ConfigDict(from_attributes=True)

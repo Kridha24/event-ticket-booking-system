@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, status
+from fastapi import APIRouter, Depends, Header, status
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import User
@@ -12,10 +12,11 @@ router = APIRouter(prefix="/api/bookings", tags=["Bookings"])
 @router.post("", response_model=BookingResponse, status_code=status.HTTP_201_CREATED)
 def book_tickets(
     payload: BookingCreate,
+    idempotency_key: str | None = Header(default=None, alias="Idempotency-Key"),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return booking_service.create_booking(db, current_user, payload)
+    return booking_service.create_booking(db, current_user, payload, idempotency_key)
 
 
 @router.get("/me", response_model=list[BookingResponse])

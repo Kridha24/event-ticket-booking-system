@@ -1,5 +1,5 @@
 from datetime import datetime, timezone
-from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String
+from sqlalchemy import Column, DateTime, Float, ForeignKey, Integer, String, UniqueConstraint
 from sqlalchemy.orm import relationship
 from app.database import Base
 
@@ -31,14 +31,29 @@ class Event(Base):
     bookings = relationship("Booking", back_populates="event")
 
 
+class PromoCode(Base):
+    __tablename__ = "promo_codes"
+
+    id = Column(Integer, primary_key=True, index=True)
+    code = Column(String, unique=True, index=True, nullable=False)
+    discount_pct = Column(Float, nullable=False)
+    max_uses = Column(Integer, nullable=False)
+    used_count = Column(Integer, default=0, nullable=False)
+
+
 class Booking(Base):
     __tablename__ = "bookings"
+    __table_args__ = (
+        UniqueConstraint("user_id", "idempotency_key", name="uq_user_idempotency"),
+    )
 
     id = Column(Integer, primary_key=True, index=True)
     user_id = Column(Integer, ForeignKey("users.id"), nullable=False)
     event_id = Column(Integer, ForeignKey("events.id"), nullable=False)
     tickets = Column(Integer, nullable=False)
     total_price = Column(Float, nullable=False)
+    promo_code = Column(String, nullable=True)
+    idempotency_key = Column(String, nullable=True)
     booked_at = Column(
         DateTime(timezone=True),
         default=lambda: datetime.now(timezone.utc),

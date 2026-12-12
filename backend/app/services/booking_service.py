@@ -1,7 +1,7 @@
 from datetime import datetime, timezone
 from fastapi import HTTPException, status
 from sqlalchemy.orm import Session
-from app.models import Booking, Event, User
+from app.models import Booking, Event, PromoCode, User
 from app.schemas import BookingCreate
 
 
@@ -17,7 +17,25 @@ def _ensure_future_event(event: Event) -> None:
         )
 
 
-def create_booking(db: Session, current_user: User, payload: BookingCreate) -> Booking:
+def create_booking(
+    db: Session,
+    current_user: User,
+    payload: BookingCreate,
+    idempotency_key: str | None = None,
+) -> Booking:
+    clean_key = idempotency_key.strip() if idempotency_key and idempotency_key.strip() else None
+    if clean_key:
+        existing_booking = (
+            db.query(Booking)
+            .filter(
+                Booking.user_id == current_user.id,
+                Booking.idempotency_key == clean_key,
+            )
+            .first()
+        )
+        if existing_booking:
+            return existing_booking
+
     event = db.query(Event).filter(Event.id == payload.event_id).with_for_update().first()
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
@@ -30,12 +48,40 @@ def create_booking(db: Session, current_user: User, payload: BookingCreate) -> B
             detail="Not enough seats available",
         )
 
+    gross_total = event.ticket_price * payload.tickets
+    applied_code: str | None = None
+
+    if payload.promo_code and payload.promo_code.strip():
+        normalized_code = payload.promo_code.strip().upper()
+        promo = (
+            db.query(PromoCode)
+            .filter(PromoCode.code == normalized_code)
+            .with_for_update()
+            .first()
+        )
+        if not promo:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Invalid promo code",
+            )
+        if promo.used_count >= promo.max_uses:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail="Promo code usage limit reached",
+            )
+        discount = round((gross_total * promo.discount_pct) / 100.0, 2)
+        gross_total = max(0.0, round(gross_total - discount, 2))
+        promo.used_count += 1
+        applied_code = promo.code
+
     event.seats_available -= payload.tickets
     booking = Booking(
         user_id=current_user.id,
         event_id=event.id,
         tickets=payload.tickets,
-        total_price=event.ticket_price * payload.tickets,
+        total_price=gross_total,
+        promo_code=applied_code,
+        idempotency_key=clean_key,
         status="confirmed",
     )
     db.add(booking)
