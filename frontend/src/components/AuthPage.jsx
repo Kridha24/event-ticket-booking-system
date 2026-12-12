@@ -50,20 +50,10 @@ export default function AuthPage({
       <section
         className={`relative flex flex-col justify-between overflow-hidden px-6 py-10 sm:px-10 lg:border-r lg:px-12 lg:py-10 ${
           isLight
-            ? "border-slate-200 bg-linear-to-b from-[#eef2ff] via-[#f8fafc] to-[#fdf2f8]"
-            : "border-white/10 bg-[linear-gradient(180deg,rgb(7_9_18/0.45)_0%,rgb(7_9_18/0.78)_68%,rgb(7_9_18/0.97)_100%),url('/auth-stadium.png')] bg-cover bg-center"
+            ? "border-slate-200 bg-[linear-gradient(180deg,rgb(238_242_255/0.82)_0%,rgb(248_250_252/0.9)_65%,rgb(248_250_252/0.98)_100%),url('/auth-stadium.jpg')] bg-cover bg-center"
+            : "border-white/10 bg-[linear-gradient(180deg,rgb(7_9_18/0.12)_0%,rgb(7_9_18/0.4)_56%,rgb(7_9_18/0.92)_85%,#070912_100%),url('/auth-stadium.jpg')] bg-cover bg-center"
         }`}
       >
-        {/* Volumetric stage spotlight beams */}
-        <div aria-hidden="true" className="pointer-events-none absolute inset-0 overflow-hidden">
-          <div
-            className={`absolute -top-24 left-1/2 h-[420px] w-[540px] -translate-x-1/2 opacity-55 ${
-              isLight
-                ? "bg-[conic-gradient(from_165deg_at_50%_0%,rgb(99_102_241/0.18)_0deg,rgb(236_72_153/0.14)_35deg,rgb(34_211_238/0.16)_70deg,transparent_120deg)]"
-                : "bg-[conic-gradient(from_165deg_at_50%_0%,rgb(34_211_238/0.28)_0deg,rgb(251_191_36/0.2)_25deg,rgb(236_72_153/0.24)_55deg,transparent_115deg)]"
-            }`}
-          />
-        </div>
 
         {/* Centerpiece 3D Ticket Pass */}
         <div className="relative z-10 my-auto py-4">
@@ -142,22 +132,29 @@ export default function AuthPage({
         {/* Top-right utility bar */}
         <div className="flex items-center justify-end gap-4 text-xs font-semibold">
           {onToggleColorMode && (
-            <div
-              className={`inline-flex items-center rounded-full border p-0.5 backdrop-blur-md ${
+            <button
+              type="button"
+              aria-label="Toggle color theme"
+              onClick={onToggleColorMode}
+              className={`inline-flex items-center gap-1 rounded-full border p-1 backdrop-blur-md transition ${
                 isLight ? "border-slate-200 bg-white shadow-xs" : "border-white/15 bg-white/5"
               }`}
             >
-              <button
-                type="button"
-                aria-label="Toggle color theme"
-                onClick={onToggleColorMode}
-                className={`rounded-full px-3 py-1 text-xs font-bold transition ${
-                  isLight ? "text-slate-800 hover:bg-slate-100" : "text-slate-100 hover:bg-white/10"
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
+                  !isLight ? "bg-white/15 text-white" : "text-slate-500"
                 }`}
               >
-                {isLight ? "☀️ Light · Switch to Dark" : "🌙 Dark · Switch to Light"}
-              </button>
-            </div>
+                🌙 Dark
+              </span>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
+                  isLight ? "bg-slate-900 text-white" : "text-slate-400"
+                }`}
+              >
+                ☀️ Light
+              </span>
+            </button>
           )}
           <button
             type="button"
@@ -192,12 +189,39 @@ export default function AuthPage({
 
             {/* Centered Brand Header */}
             <div className="mb-5 text-center">
-              <div className="mb-1.5 flex items-center justify-center gap-2.5">
-                <span className="grid size-8 place-items-center rounded-xl bg-linear-to-br from-indigo-500 via-fuchsia-500 to-cyan-400 text-xs font-black text-white shadow-md">
-                  SP
-                </span>
-                <span className="stagepass-wordmark font-display bg-linear-to-r from-white via-purple-200 to-cyan-200 bg-clip-text text-2xl font-black tracking-tight text-transparent">
-                  StagePass
+              <div className="mb-1.5 flex items-center justify-center gap-2">
+                <svg
+                  aria-hidden="true"
+                  viewBox="0 0 36 28"
+                  className="h-7 w-8 -rotate-12 drop-shadow-[0_4px_12px_rgb(217_70_239/0.45)]"
+                >
+                  <defs>
+                    <linearGradient id="sp-ticket-logo" x1="0" y1="0" x2="1" y2="1">
+                      <stop offset="0%" stopColor="#38bdf8" />
+                      <stop offset="50%" stopColor="#a855f7" />
+                      <stop offset="100%" stopColor="#ec4899" />
+                    </linearGradient>
+                  </defs>
+                  <path
+                    d="M4 3h28a2 2 0 0 1 2 2v5.5a3.5 3.5 0 0 0 0 7V23a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2v-5.5a3.5 3.5 0 0 0 0-7V5a2 2 0 0 1 2-2Z"
+                    fill="url(#sp-ticket-logo)"
+                  />
+                  <line
+                    x1="23"
+                    y1="5"
+                    x2="23"
+                    y2="23"
+                    stroke="white"
+                    strokeOpacity="0.45"
+                    strokeDasharray="2.5 2.5"
+                    strokeWidth="1.5"
+                  />
+                </svg>
+                <span className="font-display text-2xl font-black tracking-tight">
+                  <span className={isLight ? "text-slate-900" : "text-white"}>Stage</span>
+                  <span className="bg-linear-to-r from-fuchsia-400 via-pink-400 to-purple-400 bg-clip-text text-transparent">
+                    Pass
+                  </span>
                 </span>
               </div>
               <p className={`text-xs ${isLight ? "text-slate-600" : "text-slate-400"}`}>
@@ -348,10 +372,10 @@ export default function AuthPage({
                   setForm({ name: "", ...DEMO_ADMIN });
                 }}
                 className={`font-mono transition hover:underline ${
-                  isLight ? "text-slate-600 hover:text-indigo-700" : "text-slate-400 hover:text-cyan-300"
+                  isLight ? "text-slate-500 hover:text-indigo-700" : "text-slate-400 hover:text-cyan-300"
                 }`}
               >
-                {DEMO_ADMIN.email} / {DEMO_ADMIN.password} (Auto-fill)
+                {DEMO_ADMIN.email} / {DEMO_ADMIN.password}
               </button>
               <button
                 type="button"
@@ -366,9 +390,7 @@ export default function AuthPage({
           </div>
         </div>
 
-        <div className={`text-center text-[11px] ${isLight ? "text-slate-500" : "text-slate-500"}`}>
-          Protected by JWT &amp; PostgreSQL Row Locks
-        </div>
+        <div aria-hidden="true" className="h-4" />
       </section>
     </div>
   );

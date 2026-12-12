@@ -60,17 +60,17 @@ export default function HolographicVipPass({ isLight = false }) {
           transformStyle: "preserve-3d",
           transform: "perspective(1100px) rotateX(8deg) rotateY(10deg) rotateZ(-6deg) translateZ(0px)",
         }}
-        className={`relative w-full max-w-[420px] rounded-3xl border p-[1.5px] transition-transform duration-200 ease-out will-change-transform ${
+        className={`relative w-full max-w-[430px] rounded-[24px] p-[2px] transition-transform duration-200 ease-out will-change-transform ${
           isLight
-            ? "border-indigo-300/80 bg-linear-to-br from-cyan-400/60 via-fuchsia-400/50 to-amber-300/60 shadow-[0_28px_60px_rgb(79_70_229/0.22)]"
-            : "border-white/30 bg-linear-to-br from-cyan-400/70 via-fuchsia-500/60 to-amber-300/60 shadow-[0_30px_70px_rgb(0_0_0/0.75),0_0_50px_rgb(168_85_247/0.4)]"
+            ? "bg-linear-to-r from-cyan-400 via-indigo-400 to-fuchsia-400 shadow-[0_28px_60px_rgb(79_70_229/0.25)]"
+            : "bg-linear-to-r from-cyan-300/90 via-indigo-400/85 to-fuchsia-400/90 shadow-[0_32px_70px_rgb(0_0_0/0.8),0_0_55px_rgb(56_189_248/0.28),0_0_45px_rgb(217_70_239/0.28)]"
         }`}
       >
         <div
-          className={`relative overflow-hidden rounded-[22px] px-5 py-5 backdrop-blur-xl ${
+          className={`relative overflow-hidden rounded-[22px] px-6 py-5 backdrop-blur-xl ${
             isLight
-              ? "bg-white/92 text-slate-900"
-              : "bg-linear-to-br from-slate-900/85 via-indigo-950/85 to-slate-900/90 text-white"
+              ? "bg-white/90 text-slate-900"
+              : "bg-linear-to-br from-[#121933]/85 via-[#1b1f44]/80 to-[#231942]/85 text-white"
           }`}
         >
           {/* Iridescent holographic sheen */}
@@ -140,17 +140,19 @@ export default function HolographicVipPass({ isLight = false }) {
             >
               <span
                 aria-hidden="true"
-                className={`absolute -top-7 -left-[9px] size-4 rounded-full ${
+                className={`absolute -top-7 -left-[10px] size-4 rounded-full ${
                   isLight ? "bg-indigo-100" : "bg-[#090d1c]"
                 }`}
               />
               <span
                 aria-hidden="true"
-                className={`absolute -bottom-7 -left-[9px] size-4 rounded-full ${
+                className={`absolute -bottom-7 -left-[10px] size-4 rounded-full ${
                   isLight ? "bg-indigo-100" : "bg-[#090d1c]"
                 }`}
               />
-              <TicketQrSvg seed="STAGEPASS-VIP-DEMO-A1" />
+              <div className="rounded-xl bg-white p-1.5 shadow-inner">
+                <TicketQrSvg seed="STAGEPASS-VIP-DEMO-A1" />
+              </div>
             </div>
           </div>
         </div>
