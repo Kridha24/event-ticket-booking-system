@@ -50,8 +50,14 @@ export const api = {
       body: JSON.stringify({ seats }),
     }),
   deleteEvent: (id) => request(`/api/events/${id}`, { method: "DELETE" }),
-  bookTickets: (payload) =>
-    request("/api/bookings", { method: "POST", body: JSON.stringify(payload) }),
+  bookTickets: ({ event_id, ...rest }) =>
+    request(`/api/events/${event_id}/book`, {
+      method: "POST",
+      headers: { "Idempotency-Key": crypto.randomUUID() },
+      body: JSON.stringify(rest),
+    }),
   getMyBookings: () => request("/api/bookings/me"),
-  cancelBooking: (id) => request(`/api/bookings/${id}`, { method: "DELETE" }),
+  cancelBooking: (id) => request(`/api/bookings/${id}/cancel`, { method: "POST" }),
+  getPromos: () => request("/api/promos"),
+  createPromo: (payload) => request("/api/promos", { method: "POST", body: JSON.stringify(payload) }),
 };

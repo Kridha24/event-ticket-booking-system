@@ -1,3 +1,4 @@
+import TicketQrSvg from "./components/TicketQrSvg";
 import { useEffect, useMemo, useState } from "react";
 import { api } from "./api";
 import "./App.css";
@@ -35,33 +36,6 @@ function getPasswordStrength(pw) {
   return { score: 100, label: "Strong", color: "#10b981" };
 }
 
-function TicketQrSvg({ seed }) {
-  const size = 11;
-  let hash = 2166136261;
-  for (let i = 0; i < seed.length; i++) {
-    hash ^= seed.charCodeAt(i);
-    hash = Math.imul(hash, 16777619);
-  }
-  const cells = [];
-  for (let r = 0; r < size; r++) {
-    for (let c = 0; c < size; c++) {
-      const isCorner =
-        (r < 3 && c < 3) || (r < 3 && c >= size - 3) || (r >= size - 3 && c < 3);
-      const bit = ((hash >>> ((r * size + c) % 24)) ^ (r * 7 + c * 13)) & 1;
-      if (isCorner || bit === 1) {
-        cells.push(
-          <rect key={`${r}-${c}`} x={c * 10} y={r * 10} width="9" height="9" rx="1.5" fill="#0f172a" />
-        );
-      }
-    }
-  }
-  return (
-    <svg width="110" height="110" viewBox="0 0 110 110" aria-label="E-Ticket QR Code">
-      <rect width="110" height="110" rx="8" fill="#ffffff" />
-      {cells}
-    </svg>
-  );
-}
 
 const CATEGORIES = ["All", "Concert", "Tech", "Comedy", "Sports"];
 
@@ -891,8 +865,10 @@ export default function App() {
                     const dateObj = new Date(ev.date_time);
                     const isLow = ev.seats_available > 0 && ev.seats_available <= 15;
                     const isSoldOut = ev.seats_available === 0;
+                    const isStarted = dateObj <= new Date();
+                    const isUnavailable = isSoldOut || isStarted;
                     const qty = Number(ticketCounts[ev.id] || 1);
-                    const maxPerBooking = Math.min(6, ev.seats_available);
+                    const maxPerBooking = ev.seats_available;
 
                     return (
                       <article key={ev.id} className="event-card">
@@ -995,10 +971,12 @@ export default function App() {
 
                             <button
                               className="btn-primary book-btn"
-                              disabled={isSoldOut}
+                              disabled={isUnavailable}
                               onClick={() => handleBook(ev.id)}
                             >
-                              {isSoldOut
+                              {isStarted
+                                ? "Event Started"
+                                : isSoldOut
                                 ? "Unavailable"
                                 : user
                                 ? `Book · ₹${(ev.ticket_price * qty).toLocaleString("en-IN")}`
