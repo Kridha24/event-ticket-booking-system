@@ -103,3 +103,65 @@ def test_seat_layout_409_conflict_and_cancel_release(client):
     )
     assert u2_book.status_code == 201
     assert u2_book.json()["seat_labels"] == [first_seat]
+
+
+def test_universal_category_default_sections_and_mixed_seat_pricing(client):
+    ah = _auth_headers("univ_admin@example.com", "admin")
+    uh = _auth_headers("univ_user@example.com", "user")
+    future_dt = (datetime.now(timezone.utc) + timedelta(days=7)).isoformat()
+
+    cases = [
+        ("UNIV-CIN", "Cinema", "Seat", ["Recliner VIP", "Prime Circle", "Classic"]),
+        ("UNIV-DIN", "Dining", "Table", ["Private Cabana", "Window Table", "Main Dining Table"]),
+        ("UNIV-CAF", "Cafes", "Spot", ["Lounge Sofa Pod", "Brew Bar Counter", "Cafe Table"]),
+        ("UNIV-CON", "Concert", "Pass", ["VIP Front-Row Pit", "Gold Arena", "General Lawn"]),
+    ]
+
+    for code, cat, expected_unit, expected_tiers in cases:
+        ev = client.post(
+            "/api/events",
+            headers=ah,
+            json={
+                "event_code": code,
+                "name": f"{cat} Universal Event",
+                "venue": "Bengaluru",
+                "category": cat,
+                "date_time": future_dt,
+                "ticket_price": 500.0,
+                "seats_available": 30,
+            },
+        ).json()
+        layout = client.get(f"/api/events/{ev['id']}/seats").json()
+        assert layout["seat_unit"] == expected_unit
+        assert [z["tier_name"] for z in layout["zones"]] == expected_tiers
+
+    # Mixed-section booking on tiered event: 1 Recliner (1199) + 1 Classic (499) = 1698.00
+    tiered_ev = client.post(
+        "/api/events",
+        headers=ah,
+        json={
+            "event_code": "MIXED-01",
+            "name": "Mixed Section IMAX",
+            "venue": "PVR IMAX, Mumbai",
+            "category": "Cinema",
+            "date_time": future_dt,
+            "ticket_price": 499.0,
+            "seats_available": 16,
+            "tiers": [
+                {"name": "Recliner", "price": 1199.0, "seats_total": 8},
+                {"name": "Classic", "price": 499.0, "seats_total": 8},
+            ],
+        },
+    ).json()
+    tiered_layout = client.get(f"/api/events/{tiered_ev['id']}/seats").json()
+    recliner_seat = f"{tiered_layout['zones'][0]['seat_prefix']}-A1"
+    classic_seat = f"{tiered_layout['zones'][1]['seat_prefix']}-A1"
+
+    mixed_book = client.post(
+        f"/api/events/{tiered_ev['id']}/book",
+        headers=uh,
+        json={"tickets": 2, "seat_labels": [recliner_seat, classic_seat]},
+    )
+    assert mixed_book.status_code == 201
+    assert float(mixed_book.json()["total_price"]) == 1698.0
+    assert mixed_book.json()["seat_labels"] == [recliner_seat, classic_seat]
