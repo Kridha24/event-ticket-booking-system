@@ -342,8 +342,8 @@ export default function App() {
             onLogout={handleLogout}
           />
 
-          <main className="min-w-0 flex-1 px-4 pt-7 pb-20 sm:px-8">
-            <div key={`${activeTab}-${selectedEvent?.id ?? "list"}`} className="mx-auto max-w-6xl animate-panel-in">
+          <main className="min-w-0 flex-1 px-4 pt-6 pb-20 sm:px-6">
+            <div key={`${activeTab}-${selectedEvent?.id ?? "list"}`} className="w-full animate-panel-in">
               {activeTab === "discover" && selectedEvent && (
                 <EventDetailPage
                   event={events.find((e) => e.id === selectedEvent.id) ?? selectedEvent}
@@ -520,7 +520,7 @@ export default function App() {
               )}
 
               {activeTab === "admin" && user?.role === "admin" && (
-                <section className="mx-auto max-w-2xl">
+                <section className="max-w-3xl">
                   <SectionHeader
                     title="Host a New Event"
                     subtitle="Published events immediately appear in the live marketplace."

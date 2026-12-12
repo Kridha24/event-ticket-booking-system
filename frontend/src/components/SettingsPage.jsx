@@ -101,7 +101,7 @@ export default function SettingsPage({
   };
 
   return (
-    <section className="max-w-6xl text-left">
+    <section className="w-full text-left">
       <SectionHeader
         title="Settings & Documentation"
         subtitle="Customize appearance, edit your profile, explore system docs, and share feedback."
