@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "./api";
+import AdminDashboard from "./components/AdminDashboard";
 import AuroraBackground from "./components/AuroraBackground";
 import AuthPage from "./components/AuthPage";
 import BookingCard from "./components/BookingCard";
@@ -18,7 +19,6 @@ import Modal from "./components/ui/Modal";
 import { TOKEN_KEY, parseJwt } from "./lib/auth";
 import { toDatetimeLocal, toEventPayload } from "./lib/events";
 import { EMPTY_FILTERS, hasActiveFilters, toSearchParams } from "./lib/filters";
-import { formatINR } from "./lib/format";
 
 export default function App() {
   const [token, setToken] = useState(() => localStorage.getItem(TOKEN_KEY) || "");
@@ -37,10 +37,14 @@ export default function App() {
 
   const [events, setEvents] = useState([]);
   const [bookings, setBookings] = useState([]);
+  const [allBookings, setAllBookings] = useState([]);
   const [analytics, setAnalytics] = useState(null);
+  const [health, setHealth] = useState(null);
   const [promos, setPromos] = useState([]);
 
-  const [activeTab, setActiveTab] = useState("discover"); // discover | tickets | admin | analytics | settings
+  const [activeTab, setActiveTab] = useState(() =>
+    user?.role === "admin" ? "analytics" : "discover"
+  );
   const [authMode, setAuthMode] = useState("login");
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [loading, setLoading] = useState(false);
@@ -104,12 +108,21 @@ export default function App() {
   const loadAdminData = useCallback(async () => {
     if (!token || user?.role !== "admin") return;
     try {
-      const [aData, pData] = await Promise.all([api.getAnalytics(), api.getPromos()]);
+      const [aData, pData, hData, bData] = await Promise.all([
+        api.getAnalytics(),
+        api.getPromos(),
+        api.getHealth().catch(() => null),
+        api.getAllBookings().catch(() => []),
+      ]);
       setAnalytics(aData);
       setPromos(pData);
+      setHealth(hData);
+      setAllBookings(bData);
     } catch {
       setAnalytics(null);
       setPromos([]);
+      setHealth(null);
+      setAllBookings([]);
     }
   }, [token, user?.role]);
 
@@ -135,20 +148,18 @@ export default function App() {
       setUser(decoded);
       loadBookings();
       if (decoded?.role === "admin") {
-        api
-          .getAnalytics()
-          .then(setAnalytics)
-          .catch(() => setAnalytics(null));
-        api
-          .getPromos()
-          .then(setPromos)
-          .catch(() => setPromos([]));
+        api.getAnalytics().then(setAnalytics).catch(() => setAnalytics(null));
+        api.getPromos().then(setPromos).catch(() => setPromos([]));
+        api.getHealth().then(setHealth).catch(() => setHealth(null));
+        api.getAllBookings().then(setAllBookings).catch(() => setAllBookings([]));
       }
     } else {
       setUser(null);
       setEvents([]);
       setBookings([]);
+      setAllBookings([]);
       setAnalytics(null);
+      setHealth(null);
       setPromos([]);
       setActiveTab((prev) =>
         prev === "discover" || prev === "auth" || prev === "settings" ? prev : "discover"
@@ -170,8 +181,9 @@ export default function App() {
       }
       const res = await api.login({ email: form.email, password: form.password });
       localStorage.setItem(TOKEN_KEY, res.access_token);
+      const decoded = parseJwt(res.access_token);
       setToken(res.access_token);
-      setActiveTab("discover");
+      setActiveTab(decoded?.role === "admin" ? "analytics" : "discover");
       if (mode === "login") {
         showNotice("success", "Welcome back to StagePass!");
       }
@@ -461,62 +473,17 @@ export default function App() {
               )}
 
               {activeTab === "analytics" && user?.role === "admin" && (
-                <section>
-                  <SectionHeader
-                    title="Live Revenue & Occupancy Analytics"
-                    subtitle="Real-time inventory utilization and confirmed ticket sales."
-                  />
-                  {analytics && (
-                    <>
-                      <div className="mb-6 grid gap-3.5 sm:grid-cols-3">
-                        <Panel>
-                          <span className="block text-[11px] text-slate-400">
-                            Gross Confirmed Revenue
-                          </span>
-                          <h2 className="mt-1.5 text-2xl font-extrabold text-white">
-                            {formatINR(analytics.total_revenue)}
-                          </h2>
-                        </Panel>
-                        <Panel>
-                          <span className="block text-[11px] text-slate-400">Total Tickets Sold</span>
-                          <h2 className="mt-1.5 text-2xl font-extrabold text-white">
-                            {analytics.total_tickets_sold}
-                          </h2>
-                        </Panel>
-                        <Panel>
-                          <span className="block text-[11px] text-slate-400">Active Events</span>
-                          <h2 className="mt-1.5 text-2xl font-extrabold text-white">
-                            {analytics.total_events}
-                          </h2>
-                        </Panel>
-                      </div>
-
-                      <Panel className="flex flex-col gap-4">
-                        {analytics.events.map((item) => (
-                          <div key={item.event_id} className="border-b border-white/10 pb-3 last:border-0 last:pb-0">
-                            <div className="mb-1.5 flex flex-wrap justify-between gap-2 text-sm">
-                              <strong>
-                                {item.name}{" "}
-                                <span className="font-normal text-slate-400">({item.event_code})</span>
-                              </strong>
-                              <span className="text-slate-300">
-                                {item.tickets_sold} sold · {item.seats_available} left (
-                                {item.occupancy_pct}%) ·{" "}
-                                <strong className="text-white">{formatINR(item.revenue)}</strong>
-                              </span>
-                            </div>
-                            <div className="h-2 overflow-hidden rounded-full bg-white/10">
-                              <div
-                                className="h-full bg-linear-to-r from-indigo-500 to-fuchsia-500 transition-all"
-                                style={{ width: `${item.occupancy_pct}%` }}
-                              />
-                            </div>
-                          </div>
-                        ))}
-                      </Panel>
-                    </>
-                  )}
-                </section>
+                <AdminDashboard
+                  analytics={analytics}
+                  health={health}
+                  promos={promos}
+                  allBookings={allBookings}
+                  onRefresh={loadAdminData}
+                  onNavigate={(tab) => {
+                    setSelectedEvent(null);
+                    setActiveTab(tab);
+                  }}
+                />
               )}
 
               {activeTab === "admin" && user?.role === "admin" && (

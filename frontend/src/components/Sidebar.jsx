@@ -103,43 +103,53 @@ export default function Sidebar({
         </button>
 
         <div className="mb-2 px-2 text-[10px] font-bold tracking-widest text-slate-500 uppercase">
-          Explore &amp; Manage
+          {isAdmin ? "Admin Console" : "Explore & Manage"}
         </div>
 
         <nav className="flex flex-col gap-1.5" aria-label="Main navigation">
-          <SidebarItem
-            active={activeTab === "discover"}
-            onClick={() => go("discover")}
-            icon={ICONS.discover}
-            gradient="from-cyan-500 to-blue-600"
-            label="Discover"
-          />
-          {user && (
-            <SidebarItem
-              active={activeTab === "tickets"}
-              onClick={() => go("tickets")}
-              icon={ICONS.tickets}
-              gradient="from-fuchsia-500 to-pink-600"
-              label="My Bookings"
-              badge={activeBookingsCount}
-            />
-          )}
-          {isAdmin && (
+          {isAdmin ? (
             <>
-              <SidebarItem
-                active={activeTab === "admin"}
-                onClick={() => go("admin")}
-                icon={ICONS.admin}
-                gradient="from-amber-500 to-orange-600"
-                label="Host Event"
-              />
               <SidebarItem
                 active={activeTab === "analytics"}
                 onClick={() => go("analytics")}
                 icon={ICONS.analytics}
                 gradient="from-emerald-500 to-teal-600"
-                label="Analytics"
+                label="Admin Dashboard"
               />
+              <SidebarItem
+                active={activeTab === "discover"}
+                onClick={() => go("discover")}
+                icon={ICONS.discover}
+                gradient="from-cyan-500 to-blue-600"
+                label="Manage Events"
+              />
+              <SidebarItem
+                active={activeTab === "admin"}
+                onClick={() => go("admin")}
+                icon={ICONS.admin}
+                gradient="from-amber-500 to-orange-600"
+                label="Host & Promos"
+              />
+            </>
+          ) : (
+            <>
+              <SidebarItem
+                active={activeTab === "discover"}
+                onClick={() => go("discover")}
+                icon={ICONS.discover}
+                gradient="from-cyan-500 to-blue-600"
+                label="Discover"
+              />
+              {user && (
+                <SidebarItem
+                  active={activeTab === "tickets"}
+                  onClick={() => go("tickets")}
+                  icon={ICONS.tickets}
+                  gradient="from-fuchsia-500 to-pink-600"
+                  label="My Bookings"
+                  badge={activeBookingsCount}
+                />
+              )}
             </>
           )}
           <SidebarItem

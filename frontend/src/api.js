@@ -42,6 +42,8 @@ export const api = {
     return request(qs ? `/api/events/search?${qs}` : "/api/events");
   },
   getAnalytics: () => request("/api/events/analytics"),
+  getHealth: () => request("/health"),
+  getAllBookings: () => request("/api/bookings"),
   createEvent: (payload) =>
     request("/api/events", { method: "POST", body: JSON.stringify(payload) }),
   updateEvent: (id, payload) =>

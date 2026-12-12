@@ -65,6 +65,7 @@ function AdminControls({ event, onAddSeats, onEdit, onDelete }) {
  */
 function EventCard({ event, user, now, onSelect, onAddSeats, onEdit, onDelete }) {
   const status = getEventStatus(event, now);
+  const isAdmin = user?.role === "admin";
   const badgeTone = status.isSoldOut ? "sold" : status.isLow ? "low" : "ok";
   const banner = BANNER_GRADIENTS[event.category.toLowerCase()] ?? BANNER_GRADIENTS.concert;
   const bannerImg = getEventBannerImage(event.category);
@@ -78,8 +79,12 @@ function EventCard({ event, user, now, onSelect, onAddSeats, onEdit, onDelete })
   return (
     <article
       data-testid={`event-card-${event.id}`}
-      onClick={() => onSelect?.(event)}
-      className="group animate-fade-up cursor-pointer overflow-hidden rounded-[20px] border border-white/10 bg-ink-850/85 shadow-[0_12px_30px_rgb(0_0_0/0.4)] backdrop-blur-md will-change-transform transition-all duration-300 ease-out hover:z-10 hover:-translate-y-2.5 hover:scale-[1.035] hover:border-fuchsia-400/60 hover:shadow-[0_28px_56px_rgb(168_85_247/0.35)]"
+      onClick={() => {
+        if (!isAdmin) onSelect?.(event);
+      }}
+      className={`group animate-fade-up overflow-hidden rounded-[20px] border border-white/10 bg-ink-850/85 shadow-[0_12px_30px_rgb(0_0_0/0.4)] backdrop-blur-md will-change-transform transition-all duration-300 ease-out hover:z-10 hover:-translate-y-2.5 hover:scale-[1.035] hover:border-fuchsia-400/60 hover:shadow-[0_28px_56px_rgb(168_85_247/0.35)] ${
+        isAdmin ? "" : "cursor-pointer"
+      }`}
     >
       <div className="relative h-40 overflow-hidden">
         <img
@@ -119,18 +124,20 @@ function EventCard({ event, user, now, onSelect, onAddSeats, onEdit, onDelete })
           </span>
         </div>
 
-        <Button
-          className="w-full"
-          disabled={!status.canBook}
-          onClick={(e) => {
-            e.stopPropagation();
-            onSelect?.(event);
-          }}
-        >
-          {ctaLabel}
-        </Button>
+        {!isAdmin && (
+          <Button
+            className="w-full"
+            disabled={!status.canBook}
+            onClick={(e) => {
+              e.stopPropagation();
+              onSelect?.(event);
+            }}
+          >
+            {ctaLabel}
+          </Button>
+        )}
 
-        {user?.role === "admin" && (
+        {isAdmin && (
           <AdminControls event={event} onAddSeats={onAddSeats} onEdit={onEdit} onDelete={onDelete} />
         )}
       </div>

@@ -60,6 +60,25 @@ describe("EventCard & EventDetailPage", () => {
     expect(onSelect).toHaveBeenCalledWith(BASE_EVENT);
   });
 
+  it("hides customer Book Tickets button for admin and shows management controls", () => {
+    render(
+      <EventCard
+        event={BASE_EVENT}
+        user={{ sub: "admin@example.com", role: "admin" }}
+        now={now}
+        onSelect={vi.fn()}
+        onAddSeats={vi.fn()}
+        onEdit={vi.fn()}
+        onDelete={vi.fn()}
+      />
+    );
+
+    expect(screen.queryByRole("button", { name: "Book Tickets →" })).toBeNull();
+    expect(screen.getByRole("button", { name: "+ Seats" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Edit" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Delete" })).toBeTruthy();
+  });
+
   it("renders user details, applies WELCOME20 offer, and books >6 tickets on EventDetailPage", async () => {
     const onBook = vi.fn().mockResolvedValue(true);
     render(
