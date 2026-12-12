@@ -50,7 +50,7 @@ export default function AuthPage({
       <section
         className={`relative flex flex-col justify-between overflow-hidden px-6 py-10 sm:px-10 lg:border-r lg:px-12 lg:py-10 ${
           isLight
-            ? "border-slate-200 bg-[linear-gradient(180deg,rgb(238_242_255/0.82)_0%,rgb(248_250_252/0.9)_65%,rgb(248_250_252/0.98)_100%),url('/auth-stadium.jpg')] bg-cover bg-center"
+            ? "border-slate-200 bg-[linear-gradient(180deg,rgb(241_245_249/0.42)_0%,rgb(248_250_252/0.68)_54%,rgb(248_250_252/0.95)_84%,#f8fafc_100%),url('/auth-stadium.jpg')] bg-cover bg-center"
             : "border-white/10 bg-[linear-gradient(180deg,rgb(7_9_18/0.12)_0%,rgb(7_9_18/0.4)_56%,rgb(7_9_18/0.92)_85%,#070912_100%),url('/auth-stadium.jpg')] bg-cover bg-center"
         }`}
       >
@@ -142,14 +142,14 @@ export default function AuthPage({
             >
               <span
                 className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
-                  !isLight ? "bg-white/15 text-white" : "text-slate-500"
+                  !isLight ? "bg-white/15 text-white" : "text-slate-600"
                 }`}
               >
                 🌙 Dark
               </span>
               <span
                 className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold transition ${
-                  isLight ? "bg-slate-900 text-white" : "text-slate-400"
+                  isLight ? "dark-surface bg-slate-900 text-white" : "text-slate-400"
                 }`}
               >
                 ☀️ Light
