@@ -20,6 +20,7 @@ import { EmptyState, SectionHeader, Toast } from "./components/ui/Layout";
 import Modal from "./components/ui/Modal";
 import { useAuth } from "./hooks/useAuth";
 import { useStagePassData } from "./hooks/useStagePassData";
+import { isStaffRole } from "./lib/auth";
 import { QUICK_EXPLORE_CATEGORIES } from "./lib/categories";
 import { toDatetimeLocal, toEventPayload } from "./lib/events";
 import { EMPTY_FILTERS, hasActiveFilters } from "./lib/filters";
@@ -85,14 +86,14 @@ export default function App() {
     if (pendingIntent === "tickets") {
       setActiveTab("tickets");
     } else if (pendingIntent === "host") {
-      setActiveTab(decoded?.role === "admin" ? "admin" : "discover");
-      if (decoded?.role !== "admin") {
-        showNotice("error", "Admin access is required to host events.");
+      setActiveTab(isStaffRole(decoded) ? "admin" : "discover");
+      if (!isStaffRole(decoded)) {
+        showNotice("error", "Organizer or Admin access is required to host events.");
       }
     } else if (pendingIntent === "book" || selectedEvent) {
       setActiveTab("discover");
     } else {
-      setActiveTab(decoded?.role === "admin" ? "analytics" : "discover");
+      setActiveTab(isStaffRole(decoded) ? "analytics" : "discover");
     }
     setPendingIntent(null);
   });
@@ -678,13 +679,18 @@ export default function App() {
                 </section>
               )}
 
-              {activeTab === "analytics" && user?.role === "admin" && (
+              {activeTab === "analytics" && isStaffRole(user) && (
                 <AdminDashboard
                   analytics={analytics}
                   health={health}
                   promos={promos}
                   allBookings={allBookings}
                   users={usersList}
+                  events={events}
+                  onEditEvent={(item) =>
+                    setEditingEvent({ ...item, date_time: toDatetimeLocal(item.date_time) })
+                  }
+                  onDeleteEvent={requestDeleteEvent}
                   onRefresh={loadAdminData}
                   onNavigate={(tab) => {
                     setSelectedEvent(null);
@@ -693,7 +699,7 @@ export default function App() {
                 />
               )}
 
-              {activeTab === "admin" && user?.role === "admin" && (
+              {activeTab === "admin" && isStaffRole(user) && (
                 <HostAndPromoPage
                   eventForm={eventForm}
                   onEventFormChange={setEventForm}
@@ -932,7 +938,7 @@ export default function App() {
         />
       )}
 
-      {editingEvent && user?.role === "admin" && (
+      {editingEvent && isStaffRole(user) && (
         <Modal
           title={`Edit Event (${editingEvent.event_code})`}
           onClose={() => setEditingEvent(null)}

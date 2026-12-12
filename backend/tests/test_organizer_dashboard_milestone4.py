@@ -73,7 +73,7 @@ def test_organizer_can_manage_events_promos_and_analytics_while_user_gets_403(cl
 
     analytics = client.get("/api/events/analytics", headers=org)
     assert analytics.status_code == 200
-    assert analytics.json()["summary"]["total_events"] >= 1
+    assert analytics.json()["total_events"] >= 1
 
     # Invalid negative price -> 422
     assert client.post("/api/events", headers=org, json={**payload, "event_code": "BAD-01", "ticket_price": -5}).status_code == 422

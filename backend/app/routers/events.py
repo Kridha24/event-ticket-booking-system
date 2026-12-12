@@ -17,7 +17,7 @@ from app.schemas import (
     WaitlistEntryResponse,
     WaitlistJoinRequest,
 )
-from app.security import get_current_user, require_admin
+from app.security import get_current_user, require_role
 from app.services import booking_service, event_service
 
 router = APIRouter(prefix="/api/events", tags=["Events"])
@@ -60,7 +60,7 @@ def search_events(
 
 
 @router.get("/analytics")
-def events_analytics(db: Session = Depends(get_db), _: User = Depends(require_admin)):
+def events_analytics(db: Session = Depends(get_db), _: User = Depends(require_role("admin", "organizer"))):
     return event_service.get_events_analytics(db)
 
 
@@ -148,21 +148,21 @@ def book_event_tickets(
 
 
 @router.post("", response_model=EventResponse, status_code=status.HTTP_201_CREATED)
-def create_event(payload: EventCreate, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+def create_event(payload: EventCreate, db: Session = Depends(get_db), _: User = Depends(require_role("admin", "organizer"))):
     return event_service.create_new_event(db, payload)
 
 
 @router.put("/{event_id}", response_model=EventResponse)
-def update_event(event_id: int, payload: EventUpdate, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+def update_event(event_id: int, payload: EventUpdate, db: Session = Depends(get_db), _: User = Depends(require_role("admin", "organizer"))):
     return event_service.update_existing_event(db, event_id, payload)
 
 
 @router.post("/{event_id}/add-seats", response_model=EventResponse)
-def add_seats(event_id: int, payload: AddSeatsRequest, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+def add_seats(event_id: int, payload: AddSeatsRequest, db: Session = Depends(get_db), _: User = Depends(require_role("admin", "organizer"))):
     return event_service.add_event_seats(db, event_id, payload.seats)
 
 
 @router.delete("/{event_id}", status_code=status.HTTP_204_NO_CONTENT)
-def delete_event(event_id: int, db: Session = Depends(get_db), _: User = Depends(require_admin)):
+def delete_event(event_id: int, db: Session = Depends(get_db), _: User = Depends(require_role("admin", "organizer"))):
     event_service.delete_existing_event(db, event_id)
     return None

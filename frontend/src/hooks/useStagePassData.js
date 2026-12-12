@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { api } from "../api";
+import { isStaffRole } from "../lib/auth";
 import { EMPTY_FILTERS, hasActiveFilters, toSearchParams } from "../lib/filters";
 
 /**
@@ -61,7 +62,7 @@ export function useStagePassData(token, user, showNotice) {
   }, [token]);
 
   const loadAdminData = useCallback(async () => {
-    if (!token || user?.role !== "admin") return;
+    if (!token || !isStaffRole(user)) return;
     try {
       const [aData, pData, hData, bData, uData] = await Promise.all([
         api.getAnalytics(),
@@ -98,7 +99,7 @@ export function useStagePassData(token, user, showNotice) {
   useEffect(() => {
     if (token && user) {
       loadBookings();
-      if (user.role === "admin") {
+      if (isStaffRole(user)) {
         loadAdminData();
       }
     } else if (!token) {

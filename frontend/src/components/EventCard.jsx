@@ -1,4 +1,5 @@
 import { memo, useState } from "react";
+import { isStaffRole } from "../lib/auth";
 import { getCategoryMeta } from "../lib/categories";
 import { getEventBannerImage } from "../lib/eventArtwork";
 import { getEventStatus } from "../lib/events";
@@ -70,7 +71,7 @@ function EventCard({
   onDelete,
 }) {
   const status = getEventStatus(event, now);
-  const isAdmin = user?.role === "admin";
+  const isAdmin = isStaffRole(user);
   const bannerImg = getEventBannerImage(event.category);
   const catMeta = getCategoryMeta(event.category);
   const social = getEventSocialProof(event.id);

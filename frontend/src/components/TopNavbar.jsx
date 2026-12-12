@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { isStaffRole } from "../lib/auth";
 
 const CITIES = [
   { label: "All Cities", value: "" },
@@ -252,7 +253,7 @@ export default function TopNavbar({
             <button
               type="button"
               onClick={() => {
-                if (user?.role === "admin") {
+                if (isStaffRole(user)) {
                   onNavigate("host");
                 } else if (!user) {
                   onOpenAuth("login", "host");

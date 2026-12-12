@@ -4,7 +4,7 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import PromoCode, User
 from app.schemas import PromoCreate, PromoResponse, PromoToggleRequest
-from app.security import get_current_user, require_admin
+from app.security import get_current_user, require_role
 
 router = APIRouter(prefix="/api/promos", tags=["Promos"])
 
@@ -33,7 +33,7 @@ def list_active_promos(
 @router.get("", response_model=list[PromoResponse])
 def list_promos(
     db: Session = Depends(get_db),
-    _: User = Depends(require_admin),
+    _: User = Depends(require_role("admin", "organizer")),
 ):
     return db.query(PromoCode).order_by(PromoCode.id.desc()).all()
 
@@ -42,7 +42,7 @@ def list_promos(
 def create_promo(
     payload: PromoCreate,
     db: Session = Depends(get_db),
-    _: User = Depends(require_admin),
+    _: User = Depends(require_role("admin", "organizer")),
 ):
     normalized = payload.code.strip().upper()
     existing = db.query(PromoCode).filter(PromoCode.code == normalized).first()
@@ -69,7 +69,7 @@ def toggle_promo(
     promo_id: int,
     payload: PromoToggleRequest,
     db: Session = Depends(get_db),
-    _: User = Depends(require_admin),
+    _: User = Depends(require_role("admin", "organizer")),
 ):
     promo = db.query(PromoCode).filter(PromoCode.id == promo_id).first()
     if not promo:
@@ -84,7 +84,7 @@ def toggle_promo(
 def delete_promo(
     promo_id: int,
     db: Session = Depends(get_db),
-    _: User = Depends(require_admin),
+    _: User = Depends(require_role("admin", "organizer")),
 ):
     promo = db.query(PromoCode).filter(PromoCode.id == promo_id).first()
     if not promo:

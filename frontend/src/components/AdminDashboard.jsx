@@ -31,6 +31,9 @@ export default function AdminDashboard({
   promos = [],
   allBookings = [],
   users = [],
+  events = [],
+  onEditEvent,
+  onDeleteEvent,
   onRefresh,
   onNavigate,
 }) {
@@ -289,6 +292,51 @@ export default function AdminDashboard({
           </div>
         </Panel>
       )}
+
+      {/* Manage Listed Shows */}
+      <Panel className="mb-6">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+          <div>
+            <h3 className="font-display text-lg font-extrabold text-white">
+              Manage Listed Shows
+            </h3>
+            <p className="text-xs text-slate-400">
+              Edit show details, capacity, or remove cancelled listings.
+            </p>
+          </div>
+          <Button size="sm" onClick={() => onNavigate?.("admin")}>
+            + List New Show
+          </Button>
+        </div>
+        {events.length === 0 ? (
+          <p className="text-xs text-slate-400">No shows listed yet.</p>
+        ) : (
+          <div className="divide-y divide-white/10">
+            {events.map((ev) => (
+              <div
+                key={ev.id}
+                className="flex flex-wrap items-center justify-between gap-3 py-3 text-xs"
+              >
+                <div className="min-w-0">
+                  <div className="font-bold text-white">{ev.name}</div>
+                  <div className="text-slate-400">
+                    {ev.event_code} · {ev.category} · {ev.venue} · {ev.seats_available} seats left ·{" "}
+                    {formatINR(ev.price)}
+                  </div>
+                </div>
+                <div className="flex items-center gap-2">
+                  <Button variant="ghost" size="sm" onClick={() => onEditEvent?.(ev)}>
+                    Edit
+                  </Button>
+                  <Button variant="danger" size="sm" onClick={() => onDeleteEvent?.(ev)}>
+                    Delete
+                  </Button>
+                </div>
+              </div>
+            ))}
+          </div>
+        )}
+      </Panel>
 
       {/* Registered Users + Promo Codes + Recent Customer Bookings */}
       <div className="grid gap-6 lg:grid-cols-3">

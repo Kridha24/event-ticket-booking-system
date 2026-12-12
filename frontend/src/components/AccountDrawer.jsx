@@ -1,4 +1,5 @@
 import { useEffect } from "react";
+import { isStaffRole } from "../lib/auth";
 
 /**
  * BookMyShow-inspired slide-over "Hey!" Account & Profile Drawer.
@@ -89,7 +90,7 @@ export default function AccountDrawer({
         onOpenOffers();
       },
     },
-    ...(user?.role === "admin"
+    ...(isStaffRole(user)
       ? [
           {
             id: "admin",
@@ -160,7 +161,11 @@ export default function AccountDrawer({
             </h2>
             {user && (
               <span className="rounded-full border border-lime-400/40 bg-lime-400/15 px-2.5 py-0.5 text-[10px] font-black tracking-wider text-lime-400 uppercase">
-                {user.role === "admin" ? "Admin" : "Member"}
+                {user.role === "admin"
+                  ? "Admin"
+                  : user.role === "organizer"
+                    ? "Organizer"
+                    : "Member"}
               </span>
             )}
           </div>

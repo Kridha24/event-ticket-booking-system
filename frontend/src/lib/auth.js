@@ -2,6 +2,11 @@
 
 export const TOKEN_KEY = "token";
 
+/** Returns true for privileged staff roles that can host/manage shows and scan passes. */
+export function isStaffRole(user) {
+  return user?.role === "admin" || user?.role === "organizer";
+}
+
 /**
  * Decode a JWT payload without verifying it (verification happens server-side).
  * Returns null and clears storage when the token is malformed or expired.

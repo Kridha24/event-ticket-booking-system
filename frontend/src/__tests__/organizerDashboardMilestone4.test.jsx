@@ -67,7 +67,7 @@ describe("Milestone 4 Organizer / Admin Dashboard & ListYourShow", () => {
       />
     );
 
-    fireEvent.click(screen.getByRole("button", { name: /Publish Event/i }));
+    fireEvent.submit(screen.getByRole("button", { name: /Publish Event/i }).closest("form"));
     expect(onCreateEvent).toHaveBeenCalledTimes(1);
   });
 
