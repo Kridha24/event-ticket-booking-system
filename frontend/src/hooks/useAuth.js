@@ -53,6 +53,25 @@ export function useAuth(showNotice, onLoginSuccess) {
     [showNotice, onLoginSuccess]
   );
 
+  const handleGoogleLogin = useCallback(
+    async (credential) => {
+      setAuthLoading(true);
+      try {
+        const res = await api.googleLogin(credential);
+        localStorage.setItem(TOKEN_KEY, res.access_token);
+        const decoded = parseJwt(res.access_token);
+        setToken(res.access_token);
+        onLoginSuccess?.(decoded);
+        showNotice("success", "Signed in with Google!");
+      } catch (err) {
+        showNotice("error", err.message);
+      } finally {
+        setAuthLoading(false);
+      }
+    },
+    [showNotice, onLoginSuccess]
+  );
+
   const handleUpdateProfile = useCallback(
     async (name) => {
       try {
@@ -86,6 +105,7 @@ export function useAuth(showNotice, onLoginSuccess) {
     setAuthMode,
     authLoading,
     handleAuthSubmit,
+    handleGoogleLogin,
     handleUpdateProfile,
     handleLogout,
   };

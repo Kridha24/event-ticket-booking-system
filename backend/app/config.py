@@ -14,6 +14,10 @@ class Settings(BaseSettings):
     auth_rate_limit_per_minute: int = 60
     skip_create_all: bool = False
     auto_seed: bool = True
+    google_client_id: str = ""
+    rsa_private_key_pem: str = ""
+    rsa_public_key_pem: str = ""
+    aes_master_key: str = ""
 
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 

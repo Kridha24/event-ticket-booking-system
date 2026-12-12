@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { getPasswordStrength } from "../lib/auth";
 import HolographicVipPass from "./HolographicVipPass";
 import Button from "./ui/Button";
@@ -18,7 +18,9 @@ export default function AuthPage({
   initialMode = "login",
   loading,
   colorMode = "dark",
+  googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || "",
   onToggleColorMode,
+  onGoogleLogin,
   onSubmit,
   onBack,
 }) {
@@ -29,6 +31,37 @@ export default function AuthPage({
   const strength = useMemo(() => getPasswordStrength(form.password), [form.password]);
   const isSignup = mode === "signup";
   const isLight = colorMode === "light";
+
+  useEffect(() => {
+    if (!googleClientId || !onGoogleLogin || typeof window === "undefined") return undefined;
+    if (window.google?.accounts?.id) {
+      window.google.accounts.id.initialize({
+        client_id: googleClientId,
+        callback: (resp) => {
+          if (resp?.credential) onGoogleLogin(resp.credential);
+        },
+      });
+      return undefined;
+    }
+    const scriptId = "google-gsi-client";
+    if (!document.getElementById(scriptId)) {
+      const s = document.createElement("script");
+      s.id = scriptId;
+      s.src = "https://accounts.google.com/gsi/client";
+      s.async = true;
+      s.defer = true;
+      s.onload = () => {
+        window.google?.accounts?.id?.initialize({
+          client_id: googleClientId,
+          callback: (resp) => {
+            if (resp?.credential) onGoogleLogin(resp.credential);
+          },
+        });
+      };
+      document.head.appendChild(s);
+    }
+    return undefined;
+  }, [googleClientId, onGoogleLogin]);
 
   const update = (field) => (e) => setForm({ ...form, [field]: e.target.value });
 
@@ -355,6 +388,35 @@ export default function AuthPage({
                     : "Sign In to StagePass →"}
               </Button>
             </form>
+
+            {googleClientId && (
+              <div className="mt-3">
+                <div className="my-2.5 flex items-center gap-2 text-[11px] text-slate-400">
+                  <span className="h-px flex-1 bg-white/10" />
+                  <span>OR</span>
+                  <span className="h-px flex-1 bg-white/10" />
+                </div>
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => {
+                    if (window.google?.accounts?.id) {
+                      window.google.accounts.id.prompt();
+                    } else {
+                      setHelperMsg("Google Sign-In is initializing. Please try again in a moment.");
+                    }
+                  }}
+                  className={`flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-bold transition ${
+                    isLight
+                      ? "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
+                      : "border-white/15 bg-white/5 text-white hover:bg-white/10"
+                  }`}
+                >
+                  <span aria-hidden="true">G</span>
+                  <span>Continue with Google</span>
+                </button>
+              </div>
+            )}
 
             {helperMsg && (
               <p className="mt-3 rounded-xl border border-indigo-400/30 bg-indigo-500/10 px-3 py-2 text-center text-xs text-indigo-300">

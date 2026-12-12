@@ -21,12 +21,16 @@ logger = logging.getLogger("stagepass.api")
 if not settings.skip_create_all:
     Base.metadata.create_all(bind=engine)
     inspector = inspect(engine)
-    for table_name in ("bookings", "seat_holds"):
+    for table_name, col_name, col_ddl in (
+        ("bookings", "seat_labels", "JSON DEFAULT '[]'"),
+        ("seat_holds", "seat_labels", "JSON DEFAULT '[]'"),
+        ("users", "google_sub_encrypted", "VARCHAR"),
+    ):
         if table_name in inspector.get_table_names():
             cols = {c["name"] for c in inspector.get_columns(table_name)}
-            if "seat_labels" not in cols:
+            if col_name not in cols:
                 with engine.begin() as conn:
-                    conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN seat_labels JSON DEFAULT '[]'"))
+                    conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN {col_name} {col_ddl}"))
 
 @asynccontextmanager
 async def lifespan(_app: FastAPI):

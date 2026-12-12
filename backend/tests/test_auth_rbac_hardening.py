@@ -3,7 +3,7 @@
 from datetime import datetime, timedelta, timezone
 from jose import jwt
 from app.config import settings
-from app.security import ALGORITHM, create_access_token, hash_password
+from app.security import ALGORITHM, RSA_PRIVATE_KEY_PEM, create_access_token, hash_password
 from tests.conftest import TestingSessionLocal
 from app.models import User
 
@@ -47,7 +47,7 @@ def test_login_me_tampered_and_expired_tokens(client):
     # Expired token -> 401
     expired = jwt.encode(
         {"sub": "alice@example.com", "exp": datetime.now(timezone.utc) - timedelta(minutes=5)},
-        settings.secret_key,
+        RSA_PRIVATE_KEY_PEM,
         algorithm=ALGORITHM,
     )
     assert client.get("/api/auth/me", headers={"Authorization": f"Bearer {expired}"}).status_code == 401

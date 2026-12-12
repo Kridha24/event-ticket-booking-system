@@ -12,6 +12,7 @@ class User(Base):
     email = Column(String, unique=True, index=True, nullable=False)
     password_hash = Column(String, nullable=False)
     role = Column(String, default="user", nullable=False)
+    google_sub_encrypted = Column(String, nullable=True)
 
     bookings = relationship("Booking", back_populates="user")
 
