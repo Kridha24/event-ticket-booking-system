@@ -2,7 +2,7 @@ from datetime import date, datetime, time, timezone
 from fastapi import HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.orm import Session
-from app.models import Booking, Event
+from app.models import Booking, Event, User
 from app.schemas import EventCreate, EventUpdate
 
 
@@ -124,6 +124,8 @@ def get_events_analytics(db: Session) -> dict:
     breakdown = []
     total_revenue = 0.0
     total_tickets_sold = 0
+    total_capacity_all = 0
+    total_discount_given = 0.0
 
     for ev in events:
         sold, rev = (
@@ -136,11 +138,15 @@ def get_events_analytics(db: Session) -> dict:
         )
         sold = int(sold)
         rev = float(rev)
+        gross_list_price = round(sold * float(ev.ticket_price), 2)
+        total_discount_given += max(0.0, round(gross_list_price - rev, 2))
+
         total_capacity = sold + ev.seats_available
         occupancy_pct = round((sold / total_capacity) * 100, 1) if total_capacity > 0 else 0.0
 
         total_revenue += rev
         total_tickets_sold += sold
+        total_capacity_all += total_capacity
         breakdown.append(
             {
                 "event_id": ev.id,
@@ -154,9 +160,43 @@ def get_events_analytics(db: Session) -> dict:
             }
         )
 
+    total_users = db.query(User).count()
+    total_admins = db.query(User).filter(User.role == "admin").count()
+    confirmed_bookings_count = (
+        db.query(Booking).filter(Booking.status == "confirmed").count()
+    )
+    cancelled_bookings_count = (
+        db.query(Booking).filter(Booking.status == "cancelled").count()
+    )
+    cancelled_revenue = float(
+        db.query(func.coalesce(func.sum(Booking.total_price), 0.0))
+        .filter(Booking.status == "cancelled")
+        .scalar()
+        or 0.0
+    )
+    avg_order_value = (
+        round(total_revenue / confirmed_bookings_count, 2)
+        if confirmed_bookings_count > 0
+        else 0.0
+    )
+    overall_occupancy_pct = (
+        round((total_tickets_sold / total_capacity_all) * 100, 1)
+        if total_capacity_all > 0
+        else 0.0
+    )
+
     return {
         "total_events": len(events),
         "total_tickets_sold": total_tickets_sold,
-        "total_revenue": total_revenue,
+        "total_revenue": round(total_revenue, 2),
+        "total_discount_given": round(total_discount_given, 2),
+        "cancelled_revenue": round(cancelled_revenue, 2),
+        "avg_order_value": avg_order_value,
+        "confirmed_bookings_count": confirmed_bookings_count,
+        "cancelled_bookings_count": cancelled_bookings_count,
+        "total_users": total_users,
+        "total_admins": total_admins,
+        "total_capacity": total_capacity_all,
+        "overall_occupancy_pct": overall_occupancy_pct,
         "events": breakdown,
     }

@@ -11,7 +11,7 @@ from app.schemas import (
     UserRegister,
     UserResponse,
 )
-from app.security import create_access_token, get_current_user, hash_password, verify_password
+from app.security import create_access_token, get_current_user, hash_password, require_admin, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
@@ -79,3 +79,11 @@ def update_my_profile(
         }
     )
     return ProfileUpdateResponse(user=current_user, access_token=token)
+
+
+@router.get("/users", response_model=list[UserResponse])
+def list_registered_users(
+    db: Session = Depends(get_db),
+    _: User = Depends(require_admin),
+):
+    return db.query(User).order_by(User.id.asc()).all()
