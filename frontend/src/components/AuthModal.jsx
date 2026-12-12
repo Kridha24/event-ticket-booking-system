@@ -4,8 +4,6 @@ import Button from "./ui/Button";
 import { INPUT_CLASS, TextField } from "./ui/Field";
 import Modal from "./ui/Modal";
 
-const DEMO_ADMIN = { email: "admin@example.com", password: "Admin123!" };
-
 /**
  * Sleek glassmorphic Sign In / Create Account modal triggered from the TopNavbar
  * or when an unauthenticated guest initiates a protected booking/waitlist action.
@@ -161,21 +159,6 @@ export default function AuthModal({
               : "Sign In to StagePass →"}
         </Button>
       </form>
-
-      <div className="mt-4 text-center text-xs">
-        <button
-          type="button"
-          onClick={() => {
-            setMode("login");
-            setForm({ name: "", ...DEMO_ADMIN });
-          }}
-          className={`font-mono transition hover:underline ${
-            isLight ? "text-slate-600 hover:text-lime-700" : "text-slate-400 hover:text-lime-300"
-          }`}
-        >
-          Demo Admin: {DEMO_ADMIN.email} / {DEMO_ADMIN.password} (Auto-fill)
-        </button>
-      </div>
     </Modal>
   );
 }

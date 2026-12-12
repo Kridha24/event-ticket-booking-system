@@ -4,8 +4,6 @@ import HolographicVipPass from "./HolographicVipPass";
 import Button from "./ui/Button";
 import { INPUT_CLASS, TextField } from "./ui/Field";
 
-const DEMO_ADMIN = { email: "admin@example.com", password: "Admin123!" };
-
 const FEATURES = [
   { icon: "▣", label: "Instant QR Gate passes" },
   { icon: "🔒", label: "Row-level inventory locks" },
@@ -165,7 +163,7 @@ export default function AuthPage({
           </button>
           <button
             type="button"
-            onClick={() => setHelperMsg("Use Auto-fill below for instant Evaluator Admin access.")}
+            onClick={() => setHelperMsg("Need help? Create a new account or contact StagePass support.")}
             className={isLight ? "text-slate-600 hover:text-slate-900" : "text-slate-400 hover:text-white"}
           >
             Help
@@ -365,18 +363,6 @@ export default function AuthPage({
             )}
 
             <div className="mt-4 flex flex-col items-center gap-1.5 text-center text-xs">
-              <button
-                type="button"
-                onClick={() => {
-                  setMode("login");
-                  setForm({ name: "", ...DEMO_ADMIN });
-                }}
-                className={`font-mono transition hover:underline ${
-                  isLight ? "text-slate-500 hover:text-indigo-700" : "text-slate-400 hover:text-cyan-300"
-                }`}
-              >
-                {DEMO_ADMIN.email} / {DEMO_ADMIN.password}
-              </button>
               <button
                 type="button"
                 onClick={() => setHelperMsg("Contact your StagePass admin or register a new account.")}
