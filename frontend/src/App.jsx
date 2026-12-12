@@ -315,6 +315,10 @@ export default function App() {
           key={authMode}
           initialMode={authMode}
           loading={authLoading}
+          colorMode={colorMode}
+          onToggleColorMode={() =>
+            handleColorModeChange(colorMode === "dark" ? "light" : "dark")
+          }
           onSubmit={handleAuthSubmit}
         />
       ) : (

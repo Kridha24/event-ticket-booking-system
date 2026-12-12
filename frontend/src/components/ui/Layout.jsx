@@ -6,7 +6,7 @@ export function Toast({ notice }) {
   return (
     <div
       role="status"
-      className={`fixed right-5 bottom-5 z-80 max-w-sm animate-fade-up rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-2xl ${tone}`}
+      className={`dark-surface fixed right-5 bottom-5 z-80 max-w-sm animate-fade-up rounded-xl px-4 py-3 text-sm font-semibold text-white shadow-2xl ${tone}`}
     >
       {notice.text}
     </div>

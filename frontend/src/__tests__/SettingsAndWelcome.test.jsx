@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import AuthPage from "../components/AuthPage";
 import SettingsPage from "../components/SettingsPage";
 import Sidebar from "../components/Sidebar";
 import WelcomeBanner from "../components/WelcomeBanner";
@@ -84,5 +85,23 @@ describe("Sidebar, WelcomeBanner, and SettingsPage", () => {
     });
     fireEvent.click(screen.getByRole("button", { name: "Submit Feedback" }));
     expect(onNotify).toHaveBeenCalledWith("success", "Thanks for your feedback! Saved locally.");
+  });
+
+  it("renders AuthPage in Light Theme with theme switcher toggle", () => {
+    const onToggleColorMode = vi.fn();
+    render(
+      <AuthPage
+        initialMode="login"
+        loading={false}
+        colorMode="light"
+        onToggleColorMode={onToggleColorMode}
+        onSubmit={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("Welcome back")).toBeTruthy();
+    const toggle = screen.getByRole("button", { name: "Toggle color theme" });
+    fireEvent.click(toggle);
+    expect(onToggleColorMode).toHaveBeenCalledTimes(1);
   });
 });

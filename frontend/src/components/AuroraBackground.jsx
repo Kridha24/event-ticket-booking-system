@@ -87,30 +87,38 @@ export default function AuroraBackground({
     };
   }, [motionEnabled]);
 
+  const isLight = colorMode === "light";
+
   return (
     <div
       aria-hidden="true"
       className={`pointer-events-none fixed inset-0 -z-10 overflow-hidden transition-colors duration-500 ${
-        colorMode === "light" ? "bg-[#f4f6fc]" : "bg-ink-950"
+        isLight ? "bg-[#f8fafc]" : "bg-ink-950"
       }`}
     >
       <div
         ref={orb1Ref}
-        className={`absolute -top-32 -left-28 h-[480px] w-[480px] rounded-full blur-[120px] will-change-transform transition-colors duration-700 ${palette.orb1} ${motionEnabled ? "animate-float-slow" : ""}`}
+        className={`absolute -top-32 -left-28 h-[480px] w-[480px] rounded-full blur-[120px] will-change-transform transition-colors duration-700 ${palette.orb1} ${isLight ? "opacity-55" : ""} ${motionEnabled ? "animate-float-slow" : ""}`}
       />
       <div
         ref={orb2Ref}
-        className={`absolute top-12 -right-24 h-[440px] w-[440px] rounded-full blur-[120px] will-change-transform transition-colors duration-700 ${palette.orb2}`}
+        className={`absolute top-12 -right-24 h-[440px] w-[440px] rounded-full blur-[120px] will-change-transform transition-colors duration-700 ${palette.orb2} ${isLight ? "opacity-50" : ""}`}
       />
       <div
         ref={orb3Ref}
-        className={`absolute top-[45%] left-[25%] h-[380px] w-[380px] rounded-full blur-[130px] will-change-transform transition-colors duration-700 ${palette.orb3}`}
+        className={`absolute top-[45%] left-[25%] h-[380px] w-[380px] rounded-full blur-[130px] will-change-transform transition-colors duration-700 ${palette.orb3} ${isLight ? "opacity-45" : ""}`}
       />
       <div
         ref={orb4Ref}
-        className={`absolute -bottom-32 right-[15%] h-[420px] w-[420px] rounded-full blur-[130px] will-change-transform transition-colors duration-700 ${palette.orb4}`}
+        className={`absolute -bottom-32 right-[15%] h-[420px] w-[420px] rounded-full blur-[130px] will-change-transform transition-colors duration-700 ${palette.orb4} ${isLight ? "opacity-45" : ""}`}
       />
-      <div className="absolute inset-0 bg-[radial-gradient(rgb(255_255_255/0.04)_1px,transparent_1px)] [background-size:28px_28px] opacity-60" />
+      <div
+        className={`absolute inset-0 [background-size:28px_28px] ${
+          isLight
+            ? "bg-[radial-gradient(rgb(15_23_42/0.05)_1px,transparent_1px)] opacity-70"
+            : "bg-[radial-gradient(rgb(255_255_255/0.04)_1px,transparent_1px)] opacity-60"
+        }`}
+      />
     </div>
   );
 }
