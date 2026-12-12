@@ -1,5 +1,6 @@
 from datetime import datetime, timezone
 from fastapi import HTTPException, status
+from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 from app.models import Booking, Event, PromoCode, User
 from app.schemas import BookingCreate
@@ -48,7 +49,7 @@ def create_booking(
             detail="Not enough seats available",
         )
 
-    gross_total = event.ticket_price * payload.tickets
+    gross_total = float(event.ticket_price) * payload.tickets
     applied_code: str | None = None
 
     if payload.promo_code and payload.promo_code.strip():
@@ -85,18 +86,41 @@ def create_booking(
         status="confirmed",
     )
     db.add(booking)
-    db.commit()
+    try:
+        db.commit()
+    except IntegrityError:
+        db.rollback()
+        if clean_key:
+            existing = (
+                db.query(Booking)
+                .filter(
+                    Booking.user_id == current_user.id,
+                    Booking.idempotency_key == clean_key,
+                )
+                .first()
+            )
+            if existing:
+                return existing
+        raise
     db.refresh(booking)
     return booking
 
 
-def list_user_bookings(db: Session, current_user: User) -> list[Booking]:
-    return (
+def list_user_bookings(
+    db: Session,
+    current_user: User,
+    limit: int | None = None,
+    offset: int = 0,
+) -> list[Booking]:
+    query = (
         db.query(Booking)
         .filter(Booking.user_id == current_user.id)
         .order_by(Booking.booked_at.desc())
-        .all()
+        .offset(offset)
     )
+    if limit is not None:
+        query = query.limit(limit)
+    return query.all()
 
 
 def cancel_user_booking(db: Session, current_user: User, booking_id: int) -> Booking:

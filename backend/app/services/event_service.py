@@ -6,9 +6,12 @@ from app.models import Booking, Event
 from app.schemas import EventCreate, EventUpdate
 
 
-def list_all_events(db: Session) -> list[Event]:
+def list_all_events(db: Session, limit: int | None = None, offset: int = 0) -> list[Event]:
     now = datetime.now(timezone.utc)
-    return db.query(Event).filter(Event.date_time > now).order_by(Event.date_time.asc()).all()
+    query = db.query(Event).filter(Event.date_time > now).order_by(Event.date_time.asc()).offset(offset)
+    if limit is not None:
+        query = query.limit(limit)
+    return query.all()
 
 
 def search_filtered_events(
@@ -20,6 +23,8 @@ def search_filtered_events(
     end_date: date | None = None,
     min_price: float | None = None,
     max_price: float | None = None,
+    limit: int | None = None,
+    offset: int = 0,
 ) -> list[Event]:
     query = db.query(Event).filter(Event.date_time > datetime.now(timezone.utc))
     if name:
@@ -38,7 +43,10 @@ def search_filtered_events(
         query = query.filter(Event.ticket_price >= min_price)
     if max_price is not None:
         query = query.filter(Event.ticket_price <= max_price)
-    return query.order_by(Event.date_time.asc()).all()
+    query = query.order_by(Event.date_time.asc()).offset(offset)
+    if limit is not None:
+        query = query.limit(limit)
+    return query.all()
 
 
 def create_new_event(db: Session, payload: EventCreate) -> Event:

@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, Header, status
+from fastapi import APIRouter, Depends, Header, Query, status
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import User
@@ -21,10 +21,12 @@ def book_tickets(
 
 @router.get("/me", response_model=list[BookingResponse])
 def get_my_bookings(
+    limit: int | None = Query(default=None, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    return booking_service.list_user_bookings(db, current_user)
+    return booking_service.list_user_bookings(db, current_user, limit=limit, offset=offset)
 
 
 @router.post("/{booking_id}/cancel", response_model=BookingResponse)

@@ -11,8 +11,13 @@ router = APIRouter(prefix="/api/events", tags=["Events"])
 
 
 @router.get("", response_model=list[EventResponse])
-def list_events(db: Session = Depends(get_db), _: User = Depends(get_current_user)):
-    return event_service.list_all_events(db)
+def list_events(
+    limit: int | None = Query(default=None, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    return event_service.list_all_events(db, limit=limit, offset=offset)
 
 
 @router.get("/search", response_model=list[EventResponse])
@@ -24,12 +29,22 @@ def search_events(
     end_date: date | None = Query(default=None),
     min_price: float | None = Query(default=None, ge=0),
     max_price: float | None = Query(default=None, ge=0),
+    limit: int | None = Query(default=None, ge=1, le=200),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
     _: User = Depends(get_current_user),
 ):
     return event_service.search_filtered_events(
-        db=db, name=name, venue=venue, category=category,
-        start_date=start_date, end_date=end_date, min_price=min_price, max_price=max_price,
+        db=db,
+        name=name,
+        venue=venue,
+        category=category,
+        start_date=start_date,
+        end_date=end_date,
+        min_price=min_price,
+        max_price=max_price,
+        limit=limit,
+        offset=offset,
     )
 
 
