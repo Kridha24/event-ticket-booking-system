@@ -91,6 +91,19 @@ class BookingCreate(BaseModel):
     promo_code: str | None = None
 
 
+class BookingEventSummary(BaseModel):
+    """Minimal event details embedded in a booking for display purposes."""
+
+    id: int
+    event_code: str
+    name: str
+    venue: str
+    category: str
+    date_time: datetime
+
+    model_config = ConfigDict(from_attributes=True)
+
+
 class BookingResponse(BaseModel):
     id: int
     user_id: int
@@ -100,5 +113,6 @@ class BookingResponse(BaseModel):
     promo_code: str | None = None
     booked_at: datetime
     status: str
+    event: BookingEventSummary | None = None
 
     model_config = ConfigDict(from_attributes=True)
