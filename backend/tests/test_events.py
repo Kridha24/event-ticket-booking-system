@@ -77,6 +77,63 @@ def test_list_events_and_search_allow_public_browse(client):
     assert client.post("/api/events/1/book", json={"tickets": 1}).status_code == 401
 
 
+def test_multi_vertical_categories_search_and_tier_booking(client):
+    ah = _get_auth_headers("admin")
+    uh = _get_auth_headers("user")
+
+    cinema = client.post(
+        "/api/events",
+        headers=ah,
+        json={
+            "event_code": "CIN-IMAX-01",
+            "name": "Interstellar IMAX 70mm",
+            "venue": "PVR IMAX, Bengaluru",
+            "category": "Cinema",
+            "date_time": "2026-12-29T18:00:00Z",
+            "ticket_price": 499.0,
+            "seats_available": 30,
+            "tiers": [
+                {"name": "Recliner VIP", "price": 1199.0, "seats_total": 10},
+                {"name": "Classic", "price": 499.0, "seats_total": 20},
+            ],
+        },
+    )
+    assert cinema.status_code == 201
+    cinema_id = cinema.json()["id"]
+
+    dining = client.post(
+        "/api/events",
+        headers=ah,
+        json={
+            "event_code": "DIN-SKY-01",
+            "name": "Skyline Rooftop Tasting",
+            "venue": "Aer, Mumbai",
+            "category": "Dining",
+            "date_time": "2026-12-30T20:00:00Z",
+            "ticket_price": 2499.0,
+            "seats_available": 12,
+        },
+    )
+    assert dining.status_code == 201
+
+    search_cinema = client.get("/api/events/search", params={"category": "Cinema"})
+    assert search_cinema.status_code == 200
+    assert any(e["event_code"] == "CIN-IMAX-01" for e in search_cinema.json())
+
+    search_dining = client.get("/api/events/search", params={"category": "Dining"})
+    assert search_dining.status_code == 200
+    assert any(e["event_code"] == "DIN-SKY-01" for e in search_dining.json())
+
+    book_res = client.post(
+        f"/api/events/{cinema_id}/book",
+        headers=uh,
+        json={"tickets": 2, "tier_name": "Recliner VIP"},
+    )
+    assert book_res.status_code == 201
+    assert book_res.json()["tier_name"] == "Recliner VIP"
+    assert float(book_res.json()["total_price"]) == 2398.0
+
+
 def test_admin_can_delete_event(client):
     headers = _get_auth_headers("admin")
     create_res = client.post(

@@ -2,6 +2,7 @@ import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
 import AccountDrawer from "../components/AccountDrawer";
 import AuthModal from "../components/AuthModal";
+import EventDetailPage from "../components/EventDetailPage";
 import HeroCarouselBanner from "../components/HeroCarouselBanner";
 import NotificationsModal from "../components/NotificationsModal";
 import TopNavbar from "../components/TopNavbar";
@@ -53,6 +54,9 @@ describe("BookMyShow-style Discovery Shell", () => {
     );
 
     expect(screen.getByPlaceholderText(/Search for concerts, matches/i)).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cinema" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Dining" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Cafes" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Live Sports" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "ListYourShow" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Offers" })).toBeTruthy();
@@ -201,5 +205,54 @@ describe("BookMyShow-style Discovery Shell", () => {
     expect(screen.getByText("Coldplay: Music of the Spheres")).toBeTruthy();
     fireEvent.click(screen.getByRole("button", { name: "Copy" }));
     expect(onCopyPromo).toHaveBeenCalledWith("WELCOME20");
+  });
+
+  it("renders domain-aware tier & unit labels for Cinema and Dining on EventDetailPage", () => {
+    const now = new Date("2026-12-12T12:00:00Z");
+    const { rerender } = render(
+      <EventDetailPage
+        event={{
+          id: 11,
+          event_code: "CIN-1",
+          name: "Interstellar IMAX",
+          venue: "PVR IMAX, Bengaluru",
+          category: "Cinema",
+          date_time: "2026-12-25T18:00:00Z",
+          ticket_price: 499,
+          seats_available: 20,
+          tiers: [{ name: "Recliner VIP", price: 1199, seats_available: 10 }],
+        }}
+        user={null}
+        now={now}
+        onBack={vi.fn()}
+        onBook={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("Select Screen Tier")).toBeTruthy();
+    expect(screen.getByText("Seats Available")).toBeTruthy();
+
+    rerender(
+      <EventDetailPage
+        event={{
+          id: 12,
+          event_code: "DIN-1",
+          name: "Skyline Rooftop Tasting",
+          venue: "Aer, Mumbai",
+          category: "Dining",
+          date_time: "2026-12-26T20:00:00Z",
+          ticket_price: 2499,
+          seats_available: 12,
+          tiers: [{ name: "Private Cabana", price: 5499, seats_available: 4 }],
+        }}
+        user={null}
+        now={now}
+        onBack={vi.fn()}
+        onBook={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("Select Table / Tier")).toBeTruthy();
+    expect(screen.getByText("Tables / Covers Available")).toBeTruthy();
   });
 });

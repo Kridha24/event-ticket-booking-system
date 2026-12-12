@@ -7,7 +7,17 @@
 export const LOW_SEAT_THRESHOLD = 15;
 
 /** Categories offered in filters and admin forms. */
-export const EVENT_CATEGORIES = ["Concert", "Conference", "Sports", "Theatre", "Comedy", "Tech"];
+export const EVENT_CATEGORIES = [
+  "Cinema",
+  "Dining",
+  "Cafes",
+  "Concert",
+  "Sports",
+  "Comedy",
+  "Theatre",
+  "Conference",
+  "Tech",
+];
 
 /**
  * Derive booking availability for an event.

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { getCategoryMeta } from "../lib/categories";
 import { formatEventDate, formatINR, gateToken } from "../lib/format";
 import TicketQrSvg from "./TicketQrSvg";
 import Button from "./ui/Button";
@@ -22,6 +23,7 @@ export default function ETicketModal({ booking, holder, onClose }) {
   const [flipped, setFlipped] = useState(false);
   const token = gateToken(booking);
   const { event } = booking;
+  const catMeta = getCategoryMeta(event?.category);
 
   return (
     <Modal title="StagePass E-Ticket" onClose={onClose}>
@@ -59,6 +61,11 @@ export default function ETicketModal({ booking, holder, onClose }) {
                     </p>
                   )}
                   <div className="mt-1.5 flex flex-wrap gap-1.5">
+                    {event?.category && (
+                      <span className="inline-block rounded-full bg-indigo-100 px-2 py-0.5 text-[11px] font-bold text-indigo-800">
+                        {catMeta.badge}
+                      </span>
+                    )}
                     {booking.tier_name && (
                       <span className="inline-block rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-bold text-amber-800">
                         {booking.tier_name} Tier

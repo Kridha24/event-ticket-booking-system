@@ -14,10 +14,12 @@ const CITIES = [
 
 const NAV_CATEGORIES = [
   { id: "all", label: "All Events", category: "All" },
-  { id: "sports", label: "Live Sports", category: "Sports" },
+  { id: "cinema", label: "Cinema", category: "Cinema" },
+  { id: "dining", label: "Dining", category: "Dining" },
+  { id: "cafes", label: "Cafes", category: "Cafes" },
   { id: "concert", label: "Concerts", category: "Concert" },
+  { id: "sports", label: "Live Sports", category: "Sports" },
   { id: "comedy", label: "Comedy", category: "Comedy" },
-  { id: "festival", label: "Music Festivals", category: "Concert" },
   { id: "theatre", label: "Theatre & Stage", category: "Theatre" },
 ];
 

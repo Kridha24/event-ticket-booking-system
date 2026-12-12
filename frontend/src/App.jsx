@@ -20,6 +20,7 @@ import { EmptyState, SectionHeader, Toast } from "./components/ui/Layout";
 import Modal from "./components/ui/Modal";
 import { useAuth } from "./hooks/useAuth";
 import { useStagePassData } from "./hooks/useStagePassData";
+import { QUICK_EXPLORE_CATEGORIES } from "./lib/categories";
 import { toDatetimeLocal, toEventPayload } from "./lib/events";
 import { EMPTY_FILTERS, hasActiveFilters } from "./lib/filters";
 
@@ -420,6 +421,44 @@ export default function App() {
                 colorMode={colorMode}
                 onSelect={setSelectedEvent}
               />
+
+              {/* Quick-Explore Multi-Vertical Category Cards */}
+              <section aria-label="Quick explore categories" className="mb-7">
+                <div className="grid grid-cols-2 gap-2.5 sm:grid-cols-4 lg:grid-cols-7">
+                  {QUICK_EXPLORE_CATEGORIES.map((cat) => {
+                    const active = filters.category === cat.id;
+                    return (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        onClick={() =>
+                          setFilters({
+                            ...filters,
+                            category: active ? "All" : cat.id,
+                          })
+                        }
+                        className={`flex items-center gap-2.5 rounded-2xl border px-3.5 py-2.5 text-left transition ${
+                          active
+                            ? "border-lime-400 bg-lime-400/15 shadow-[0_0_20px_rgb(132_204_22/0.18)]"
+                            : "border-white/10 bg-ink-850/75 hover:border-lime-400/40"
+                        }`}
+                      >
+                        <span className="text-xl" aria-hidden="true">
+                          {cat.icon}
+                        </span>
+                        <div className="min-w-0">
+                          <span className="block truncate text-xs font-extrabold text-white">
+                            {cat.label}
+                          </span>
+                          <span className="block truncate text-[10px] text-slate-400">
+                            {cat.hint}
+                          </span>
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </section>
 
               <section className="mb-6 flex flex-wrap items-end justify-between gap-3">
                 <div>

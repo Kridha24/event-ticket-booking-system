@@ -1,4 +1,5 @@
 import { memo, useState } from "react";
+import { getCategoryMeta } from "../lib/categories";
 import { getEventBannerImage } from "../lib/eventArtwork";
 import { getEventStatus } from "../lib/events";
 import { formatEventDate, formatINR } from "../lib/format";
@@ -71,6 +72,7 @@ function EventCard({
   const status = getEventStatus(event, now);
   const isAdmin = user?.role === "admin";
   const bannerImg = getEventBannerImage(event.category);
+  const catMeta = getCategoryMeta(event.category);
   const social = getEventSocialProof(event.id);
   const isPromoted = event.id % 2 === 1;
 
@@ -170,7 +172,7 @@ function EventCard({
           </div>
 
           <p className="mt-1 line-clamp-1 text-xs text-slate-400">
-            {event.category} · {event.venue}
+            {catMeta.badge} · {event.venue}
           </p>
           <p className="mt-0.5 text-[11px] font-medium text-slate-500">
             {formatEventDate(event.date_time)}

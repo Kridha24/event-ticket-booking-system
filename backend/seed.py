@@ -1,6 +1,6 @@
 from datetime import datetime, timezone, timedelta
 from app.database import Base, SessionLocal, engine
-from app.models import Event, PromoCode, User
+from app.models import Event, EventTier, PromoCode, User
 from app.security import hash_password
 
 Base.metadata.create_all(bind=engine)
@@ -109,11 +109,90 @@ def seed_data():
                 ticket_price=899.0,
                 seats_available=75,
             ),
+            Event(
+                event_code="EVT-111",
+                name="Interstellar: IMAX 70mm Special Screening",
+                venue="PVR IMAX Forum, Bengaluru",
+                category="Cinema",
+                date_time=datetime.now(timezone.utc) + timedelta(days=5),
+                ticket_price=499.0,
+                seats_available=90,
+            ),
+            Event(
+                event_code="EVT-112",
+                name="Dune: Part Two Dolby Atmos Marathon",
+                venue="Maison INOX Jio World, Mumbai",
+                category="Cinema",
+                date_time=datetime.now(timezone.utc) + timedelta(days=8),
+                ticket_price=550.0,
+                seats_available=70,
+            ),
+            Event(
+                event_code="EVT-113",
+                name="Skyline Rooftop 7-Course Tasting Experience",
+                venue="Aer Rooftop & Dining, Mumbai",
+                category="Dining",
+                date_time=datetime.now(timezone.utc) + timedelta(days=6),
+                ticket_price=2499.0,
+                seats_available=36,
+            ),
+            Event(
+                event_code="EVT-114",
+                name="Artisanal Spice & Chef's Table Night",
+                venue="Indian Accent Studio, Delhi NCR",
+                category="Dining",
+                date_time=datetime.now(timezone.utc) + timedelta(days=11),
+                ticket_price=2999.0,
+                seats_available=28,
+            ),
+            Event(
+                event_code="EVT-115",
+                name="Midnight Acoustic & Pour-Over Coffee Session",
+                venue="Blue Tokai Roastery Studio, Bengaluru",
+                category="Cafes",
+                date_time=datetime.now(timezone.utc) + timedelta(days=4),
+                ticket_price=399.0,
+                seats_available=40,
+            ),
+            Event(
+                event_code="EVT-116",
+                name="Board Games & Espresso Social",
+                venue="Third Wave Coffee Loft, Pune",
+                category="Cafes",
+                date_time=datetime.now(timezone.utc) + timedelta(days=13),
+                ticket_price=349.0,
+                seats_available=48,
+            ),
         ]
 
+        tier_templates = {
+            "EVT-101": [("VIP Front-Row", 6500.0, 20), ("Gold Arena", 3999.0, 40), ("General", 2500.0, 60)],
+            "EVT-106": [("Hospitality Box", 4999.0, 25), ("Pavilion Stand", 2499.0, 50), ("East Stand", 1499.0, 75)],
+            "EVT-111": [("Recliner VIP", 1199.0, 20), ("Prime Circle", 749.0, 30), ("Classic", 499.0, 40)],
+            "EVT-112": [("Recliner VIP", 1299.0, 15), ("Prime Circle", 799.0, 25), ("Classic", 550.0, 30)],
+            "EVT-113": [("Private Cabana", 5499.0, 8), ("Window Table", 3499.0, 12), ("Standard Table", 2499.0, 16)],
+            "EVT-114": [("Private Cabana", 5999.0, 6), ("Window Table", 3999.0, 10), ("Standard Table", 2999.0, 12)],
+            "EVT-115": [("Lounge Sofa", 799.0, 10), ("Brew Bar", 549.0, 12), ("Cafe Table", 399.0, 18)],
+            "EVT-116": [("Lounge Sofa", 699.0, 12), ("Brew Bar", 499.0, 16), ("Cafe Table", 349.0, 20)],
+        }
+
         for ev in sample_events:
-            if not db.query(Event).filter(Event.event_code == ev.event_code).first():
+            existing = db.query(Event).filter(Event.event_code == ev.event_code).first()
+            if not existing:
                 db.add(ev)
+                db.flush()
+                existing = ev
+            if not existing.tiers and ev.event_code in tier_templates:
+                for t_name, t_price, t_seats in tier_templates[ev.event_code]:
+                    db.add(
+                        EventTier(
+                            event_id=existing.id,
+                            name=t_name,
+                            price=t_price,
+                            seats_total=t_seats,
+                            seats_available=t_seats,
+                        )
+                    )
 
         # The UI advertises WELCOME20, so make sure it exists after seeding.
         if not db.query(PromoCode).filter(PromoCode.code == "WELCOME20").first():

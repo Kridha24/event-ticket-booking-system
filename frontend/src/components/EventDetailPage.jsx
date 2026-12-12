@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import { api } from "../api";
+import { getCategoryMeta } from "../lib/categories";
 import { getEventBannerImage } from "../lib/eventArtwork";
 import { getEventStatus } from "../lib/events";
 import { formatEventDate, formatINR } from "../lib/format";
@@ -95,6 +96,7 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
   const maxQty = Math.max(1, availableForSelection);
   const clampQty = (v) => Math.min(maxQty, Math.max(1, Math.floor(Number(v) || 1)));
   const bannerImg = getEventBannerImage(event.category);
+  const catMeta = getCategoryMeta(event.category);
   const displayName = user?.name || user?.sub?.split("@")[0] || "Attendee";
 
   const matchedOffer = offers.find(
@@ -146,7 +148,7 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
               </p>
             </div>
             <div className="rounded-2xl border border-white/15 bg-ink-950/80 px-4 py-2.5 backdrop-blur-md">
-              <span className="block text-[11px] text-slate-400">Seats Available</span>
+              <span className="block text-[11px] text-slate-400">{catMeta.unitLabel} Available</span>
               <strong className="font-display text-lg font-extrabold tabular-nums text-emerald-400">
                 {status.isSoldOut ? "Sold Out" : `${event.seats_available} left`}
               </strong>
@@ -162,7 +164,7 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
           {tiers.length > 0 && (
             <Panel>
               <h2 className="font-display mb-1 text-lg font-bold text-white">
-                Select Ticket Tier
+                {catMeta.tierHeading}
               </h2>
               <p className="mb-3.5 text-xs text-slate-400">
                 Choose your seating category for live pricing &amp; availability.
@@ -316,9 +318,11 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
           <div className="mb-4 flex items-center justify-between rounded-2xl border border-white/10 bg-white/5 p-3.5">
             <div>
               <span className="block text-xs text-slate-400">
-                {activeTier ? `${activeTier.name} Tier` : "Select Tickets"}
+                {activeTier ? `${activeTier.name} Tier` : `Select ${catMeta.unitLabel}`}
               </span>
-              <strong className="text-sm tabular-nums text-white">{formatINR(unitPrice)} / ticket</strong>
+              <strong className="text-sm tabular-nums text-white">
+                {formatINR(unitPrice)} / {catMeta.unitSingular}
+              </strong>
             </div>
             <div className="inline-flex items-center rounded-xl border border-white/15 bg-ink-950/60">
               <button
