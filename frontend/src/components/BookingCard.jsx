@@ -93,7 +93,15 @@ function BookingCard({
                 {booking.promo_code ? ` (${booking.promo_code})` : ""}
               </Spec>
               <Spec label="Booked On">{new Date(booking.booked_at).toLocaleDateString("en-IN")}</Spec>
+              {booking.seat_labels?.length > 0 && (
+                <Spec label="Seats">{booking.seat_labels.join(", ")}</Spec>
+              )}
             </div>
+            {booking.status === "cancelled" && booking.cancelled_at && (
+              <p className="mt-2 text-[11px] font-semibold text-red-400">
+                Cancelled on {new Date(booking.cancelled_at).toLocaleString("en-IN")}
+              </p>
+            )}
           </div>
           {actions}
         </div>
@@ -143,7 +151,15 @@ function BookingCard({
               {booking.promo_code ? ` (${booking.promo_code})` : ""}
             </Spec>
             <Spec label="Booked On">{new Date(booking.booked_at).toLocaleDateString("en-IN")}</Spec>
+            {booking.seat_labels?.length > 0 && (
+              <Spec label="Seats">{booking.seat_labels.join(", ")}</Spec>
+            )}
           </div>
+          {booking.status === "cancelled" && booking.cancelled_at && (
+            <p className="mt-2 text-[11px] font-semibold text-red-400">
+              Cancelled on {new Date(booking.cancelled_at).toLocaleString("en-IN")}
+            </p>
+          )}
         </div>
       </div>
 

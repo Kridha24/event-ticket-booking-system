@@ -135,6 +135,7 @@ class Booking(Base):
         nullable=False,
     )
     status = Column(String, default="confirmed", nullable=False, index=True)
+    cancelled_at = Column(DateTime(timezone=True), nullable=True)
     pass_signature = Column(String, nullable=True)
     checked_in_at = Column(DateTime(timezone=True), nullable=True)
     checked_in_by = Column(Integer, nullable=True)

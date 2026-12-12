@@ -160,6 +160,7 @@ class BookingResponse(BaseModel):
     seat_labels: list[str] = Field(default_factory=list)
     booked_at: datetime
     status: str
+    cancelled_at: datetime | None = None
     pass_signature: str | None = None
     checked_in_at: datetime | None = None
     checked_in_by: int | None = None

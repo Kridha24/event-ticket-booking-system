@@ -581,7 +581,7 @@ def cancel_user_booking(db: Session, current_user: User, booking_id: int) -> Boo
     if not booking:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
 
-    if booking.user_id != current_user.id:
+    if booking.user_id != current_user.id and current_user.role != "admin":
         raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
 
     if booking.status == "cancelled":
@@ -607,6 +607,28 @@ def cancel_user_booking(db: Session, current_user: User, booking_id: int) -> Boo
             )
             if tier:
                 tier.seats_available += booking.tickets
+        elif booking.seat_labels:
+            _, _, _, zones = _build_venue_layout(event)
+            label_to_tier = {
+                f"{z.seat_prefix}-{r}{c}": z.tier_name
+                for z in zones
+                for r in z.rows
+                for c in range(1, z.seats_per_row + 1)
+            }
+            tier_counts: dict[str, int] = {}
+            for lbl in booking.seat_labels:
+                t_name = label_to_tier.get(str(lbl).upper())
+                if t_name:
+                    tier_counts[t_name] = tier_counts.get(t_name, 0) + 1
+            if tier_counts:
+                tiers = (
+                    db.query(EventTier)
+                    .filter(EventTier.event_id == event.id, EventTier.name.in_(list(tier_counts.keys())))
+                    .with_for_update()
+                    .all()
+                )
+                for tier in tiers:
+                    tier.seats_available += tier_counts.get(tier.name, 0)
         if was_sold_out and event.seats_available > 0:
             budget = event.seats_available
             waiting = (
@@ -636,6 +658,7 @@ def cancel_user_booking(db: Session, current_user: User, booking_id: int) -> Boo
             promo.used_count -= 1
 
     booking.status = "cancelled"
+    booking.cancelled_at = datetime.now(timezone.utc)
     db.commit()
     db.refresh(booking)
     return booking

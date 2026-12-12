@@ -23,6 +23,7 @@ if not settings.skip_create_all:
     inspector = inspect(engine)
     for table_name, col_name, col_ddl in (
         ("bookings", "seat_labels", "JSON DEFAULT '[]'"),
+        ("bookings", "cancelled_at", "TIMESTAMPTZ"),
         ("seat_holds", "seat_labels", "JSON DEFAULT '[]'"),
         ("users", "google_sub_encrypted", "VARCHAR"),
     ):
