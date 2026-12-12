@@ -28,17 +28,20 @@ export default function App() {
   );
   const [events, setEvents] = useState([]);
   const [bookings, setBookings] = useState([]);
+  const [analytics, setAnalytics] = useState(null);
   const [ticketCounts, setTicketCounts] = useState({});
 
-  const [activeTab, setActiveTab] = useState("discover"); // discover | tickets | admin
+  const [activeTab, setActiveTab] = useState("discover");
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
+  const [venueQuery, setVenueQuery] = useState("");
   const [maxPrice, setMaxPrice] = useState("");
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState("login");
   const [loading, setLoading] = useState(false);
 
   const [editingEvent, setEditingEvent] = useState(null);
+  const [selectedPass, setSelectedPass] = useState(null);
   const [seatInputs, setSeatInputs] = useState({});
 
   const [authForm, setAuthForm] = useState({ name: "", email: "", password: "" });
@@ -62,15 +65,17 @@ export default function App() {
     try {
       const cat = overrides.category ?? selectedCategory;
       const q = overrides.q ?? searchQuery;
+      const v = overrides.venue ?? venueQuery;
       const price = overrides.maxPrice ?? maxPrice;
 
       const hasFilters =
-        (cat && cat !== "All") || q.trim() !== "" || price !== "";
+        (cat && cat !== "All") || q.trim() !== "" || v.trim() !== "" || price !== "";
 
       const data = hasFilters
         ? await api.searchEvents({
             category: cat !== "All" ? cat : undefined,
             name: q.trim() || undefined,
+            venue: v.trim() || undefined,
             max_price: price !== "" ? Number(price) : undefined,
           })
         : await api.getEvents();
@@ -90,20 +95,35 @@ export default function App() {
     }
   };
 
+  const loadAnalytics = async () => {
+    if (!token || user?.role !== "admin") return;
+    try {
+      const data = await api.getAnalytics();
+      setAnalytics(data);
+    } catch {
+      setAnalytics(null);
+    }
+  };
+
   useEffect(() => {
     const timer = setTimeout(() => {
       loadEvents();
     }, 250);
     return () => clearTimeout(timer);
-  }, [selectedCategory, searchQuery, maxPrice]);
+  }, [selectedCategory, searchQuery, venueQuery, maxPrice]);
 
   useEffect(() => {
     if (token) {
-      setUser(parseJwt(token));
+      const decoded = parseJwt(token);
+      setUser(decoded);
       loadBookings();
+      if (decoded?.role === "admin") {
+        api.getAnalytics().then(setAnalytics).catch(() => setAnalytics(null));
+      }
     } else {
       setUser(null);
       setBookings([]);
+      setAnalytics(null);
       if (activeTab !== "discover") setActiveTab("discover");
     }
   }, [token]);
@@ -165,7 +185,7 @@ export default function App() {
         ticket_price: "",
         seats_available: "",
       });
-      await loadEvents();
+      await Promise.all([loadEvents(), loadAnalytics()]);
       setActiveTab("discover");
       showNotice("success", "Event published live.");
     } catch (err) {
@@ -190,7 +210,7 @@ export default function App() {
         seats_available: Number(editingEvent.seats_available),
       });
       setEditingEvent(null);
-      await loadEvents();
+      await Promise.all([loadEvents(), loadAnalytics()]);
       showNotice("success", "Event updated.");
     } catch (err) {
       showNotice("error", err.message);
@@ -208,7 +228,7 @@ export default function App() {
     try {
       await api.addSeats(eventId, seatsToAdd);
       setSeatInputs({ ...seatInputs, [eventId]: "" });
-      await loadEvents();
+      await Promise.all([loadEvents(), loadAnalytics()]);
       showNotice("success", `Added ${seatsToAdd} seat(s).`);
     } catch (err) {
       showNotice("error", err.message);
@@ -218,7 +238,7 @@ export default function App() {
   const handleDeleteEvent = async (id) => {
     try {
       await api.deleteEvent(id);
-      loadEvents();
+      await Promise.all([loadEvents(), loadAnalytics()]);
       showNotice("success", "Event deleted.");
     } catch (err) {
       showNotice("error", err.message);
@@ -234,7 +254,7 @@ export default function App() {
     const qty = Number(ticketCounts[eventId] || 1);
     try {
       await api.bookTickets({ event_id: eventId, tickets: qty });
-      await Promise.all([loadEvents(), loadBookings()]);
+      await Promise.all([loadEvents(), loadBookings(), loadAnalytics()]);
       showNotice("success", `Confirmed ${qty} ticket(s)! View in My Tickets.`);
     } catch (err) {
       showNotice("error", err.message);
@@ -244,7 +264,7 @@ export default function App() {
   const handleCancelBooking = async (bookingId) => {
     try {
       await api.cancelBooking(bookingId);
-      await Promise.all([loadEvents(), loadBookings()]);
+      await Promise.all([loadEvents(), loadBookings(), loadAnalytics()]);
       showNotice("success", "Booking cancelled and seats restored.");
     } catch (err) {
       showNotice("error", err.message);
@@ -253,7 +273,6 @@ export default function App() {
 
   return (
     <div className="app-shell">
-      {/* Sticky Top Navbar */}
       <nav className="navbar">
         <div className="nav-inner">
           <div className="brand" onClick={() => setActiveTab("discover")}>
@@ -280,12 +299,23 @@ export default function App() {
               </button>
             )}
             {user?.role === "admin" && (
-              <button
-                className={`nav-link ${activeTab === "admin" ? "active" : ""}`}
-                onClick={() => setActiveTab("admin")}
-              >
-                + Host Event
-              </button>
+              <>
+                <button
+                  className={`nav-link ${activeTab === "admin" ? "active" : ""}`}
+                  onClick={() => setActiveTab("admin")}
+                >
+                  + Host Event
+                </button>
+                <button
+                  className={`nav-link ${activeTab === "analytics" ? "active" : ""}`}
+                  onClick={() => {
+                    loadAnalytics();
+                    setActiveTab("analytics");
+                  }}
+                >
+                  Analytics
+                </button>
+              </>
             )}
           </div>
 
@@ -329,14 +359,12 @@ export default function App() {
         </div>
       </nav>
 
-      {/* Toast Notification */}
       {notice.text && (
         <div className={`toast ${notice.type}`}>
           <span>{notice.text}</span>
         </div>
       )}
 
-      {/* Auth Modal */}
       {showAuthModal && !user && (
         <div className="modal-backdrop" onClick={() => setShowAuthModal(false)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
@@ -423,7 +451,57 @@ export default function App() {
         </div>
       )}
 
-      {/* Edit Event Modal (Admin) */}
+      {selectedPass && (
+        <div className="modal-backdrop" onClick={() => setSelectedPass(null)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2>StagePass E-Ticket</h2>
+              <button className="close-btn" onClick={() => setSelectedPass(null)}>
+                ×
+              </button>
+            </div>
+            <div
+              style={{
+                border: "1px dashed #cbd5e1",
+                borderRadius: "14px",
+                padding: "16px",
+                background: "#f8fafc",
+                marginTop: "8px",
+              }}
+            >
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: "12px", color: "#64748b" }}>
+                <span>PASS ID: #SP-{String(selectedPass.booking.id).padStart(5, "0")}</span>
+                <span style={{ color: "#16a34a", fontWeight: 700 }}>VERIFIED</span>
+              </div>
+              <h3 style={{ margin: "10px 0 4px" }}>
+                {selectedPass.event?.name || `Event #${selectedPass.booking.event_id}`}
+              </h3>
+              <p style={{ margin: 0, fontSize: "13px", color: "#475569" }}>
+                {selectedPass.event?.venue || "Confirmed Venue"}
+              </p>
+              <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "10px", marginTop: "14px", fontSize: "13px" }}>
+                <div>
+                  <span style={{ color: "#64748b", display: "block" }}>Admit</span>
+                  <strong>{selectedPass.booking.tickets} Guest(s)</strong>
+                </div>
+                <div>
+                  <span style={{ color: "#64748b", display: "block" }}>Amount Paid</span>
+                  <strong>₹{selectedPass.booking.total_price.toLocaleString("en-IN")}</strong>
+                </div>
+                <div>
+                  <span style={{ color: "#64748b", display: "block" }}>Holder</span>
+                  <strong>{user?.sub}</strong>
+                </div>
+                <div>
+                  <span style={{ color: "#64748b", display: "block" }}>Gate Token</span>
+                  <code>{`EVT${selectedPass.booking.event_id}-U${selectedPass.booking.user_id}-B${selectedPass.booking.id}`}</code>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      )}
+
       {editingEvent && user?.role === "admin" && (
         <div className="modal-backdrop" onClick={() => setEditingEvent(null)}>
           <div className="modal-card" onClick={(e) => e.stopPropagation()}>
@@ -542,7 +620,6 @@ export default function App() {
       )}
 
       <main className="main-content">
-        {/* DISCOVER TAB */}
         {activeTab === "discover" && (
           <>
             <section className="hero-strip">
@@ -553,18 +630,25 @@ export default function App() {
                   inventory.
                 </p>
               </div>
-              <div className="search-box" style={{ display: "flex", gap: "8px" }}>
+              <div className="search-box" style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
                 <input
                   type="search"
-                  placeholder="Search by event name..."
+                  placeholder="Event name..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                <input
+                  type="search"
+                  placeholder="City / Venue..."
+                  style={{ width: "150px" }}
+                  value={venueQuery}
+                  onChange={(e) => setVenueQuery(e.target.value)}
                 />
                 <input
                   type="number"
                   min="0"
                   placeholder="Max ₹"
-                  style={{ width: "110px" }}
+                  style={{ width: "105px" }}
                   value={maxPrice}
                   onChange={(e) => setMaxPrice(e.target.value)}
                 />
@@ -754,12 +838,11 @@ export default function App() {
           </>
         )}
 
-        {/* MY TICKETS TAB */}
         {activeTab === "tickets" && user && (
           <section className="section-block">
             <div className="section-head">
               <h2>My Tickets</h2>
-              <p>Manage your confirmed reservations or release unused seats.</p>
+              <p>View your digital entry passes or release unused seats.</p>
             </div>
 
             {bookings.length === 0 ? (
@@ -807,7 +890,13 @@ export default function App() {
                       </div>
 
                       {b.status === "confirmed" && (
-                        <div className="ticket-side">
+                        <div className="ticket-side" style={{ display: "flex", flexDirection: "column", gap: "8px" }}>
+                          <button
+                            className="btn-primary"
+                            onClick={() => setSelectedPass({ booking: b, event: ev })}
+                          >
+                            View E-Ticket
+                          </button>
                           <button
                             className="btn-danger-outline"
                             onClick={() => handleCancelBooking(b.id)}
@@ -824,7 +913,67 @@ export default function App() {
           </section>
         )}
 
-        {/* ADMIN CREATE EVENT TAB */}
+        {activeTab === "analytics" && user?.role === "admin" && (
+          <section className="section-block">
+            <div className="section-head">
+              <h2>Live Revenue & Occupancy Analytics</h2>
+              <p>Real-time inventory utilization and confirmed ticket sales.</p>
+            </div>
+
+            {analytics && (
+              <>
+                <div className="three-col" style={{ marginBottom: "24px" }}>
+                  <div className="panel-card">
+                    <span className="price-label">Gross Confirmed Revenue</span>
+                    <h2 style={{ margin: "6px 0 0" }}>
+                      ₹{analytics.total_revenue.toLocaleString("en-IN")}
+                    </h2>
+                  </div>
+                  <div className="panel-card">
+                    <span className="price-label">Total Tickets Sold</span>
+                    <h2 style={{ margin: "6px 0 0" }}>{analytics.total_tickets_sold}</h2>
+                  </div>
+                  <div className="panel-card">
+                    <span className="price-label">Active Events</span>
+                    <h2 style={{ margin: "6px 0 0" }}>{analytics.total_events}</h2>
+                  </div>
+                </div>
+
+                <div className="panel-card stack-form">
+                  {analytics.events.map((item) => (
+                    <div
+                      key={item.event_id}
+                      style={{
+                        paddingBottom: "12px",
+                        borderBottom: "1px solid #f1f5f9",
+                      }}
+                    >
+                      <div style={{ display: "flex", justifyContent: "space-between", marginBottom: "6px" }}>
+                        <strong>
+                          {item.name} <span className="muted">({item.event_code})</span>
+                        </strong>
+                        <span>
+                          {item.tickets_sold} sold · {item.seats_available} left ({item.occupancy_pct}%) ·{" "}
+                          <strong>₹{item.revenue.toLocaleString("en-IN")}</strong>
+                        </span>
+                      </div>
+                      <div style={{ height: "8px", background: "#e2e8f0", borderRadius: "999px", overflow: "hidden" }}>
+                        <div
+                          style={{
+                            width: `${item.occupancy_pct}%`,
+                            height: "100%",
+                            background: "#4f46e5",
+                          }}
+                        />
+                      </div>
+                    </div>
+                  ))}
+                </div>
+              </>
+            )}
+          </section>
+        )}
+
         {activeTab === "admin" && user?.role === "admin" && (
           <section className="section-block narrow">
             <div className="section-head">

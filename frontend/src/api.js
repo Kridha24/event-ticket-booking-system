@@ -34,6 +34,7 @@ export const api = {
     const qs = query.toString();
     return request(qs ? `/api/events/search?${qs}` : "/api/events");
   },
+  getAnalytics: () => request("/api/events/analytics"),
   createEvent: (payload) =>
     request("/api/events", { method: "POST", body: JSON.stringify(payload) }),
   updateEvent: (id, payload) =>

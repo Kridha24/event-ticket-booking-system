@@ -42,3 +42,37 @@ def create_booking(db: Session, current_user: User, payload: BookingCreate) -> B
     db.commit()
     db.refresh(booking)
     return booking
+
+
+def list_user_bookings(db: Session, current_user: User) -> list[Booking]:
+    return (
+        db.query(Booking)
+        .filter(Booking.user_id == current_user.id)
+        .order_by(Booking.booked_at.desc())
+        .all()
+    )
+
+
+def cancel_user_booking(db: Session, current_user: User, booking_id: int) -> Booking:
+    booking = db.query(Booking).filter(Booking.id == booking_id).first()
+    if not booking:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
+
+    if booking.user_id != current_user.id:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
+
+    if booking.status == "cancelled":
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Booking already cancelled",
+        )
+
+    event = db.query(Event).filter(Event.id == booking.event_id).with_for_update().first()
+    if event:
+        _ensure_future_event(event)
+        event.seats_available += booking.tickets
+
+    booking.status = "cancelled"
+    db.commit()
+    db.refresh(booking)
+    return booking
