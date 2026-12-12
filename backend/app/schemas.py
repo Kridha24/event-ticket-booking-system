@@ -66,7 +66,7 @@ class EventResponse(BaseModel):
 
 class BookingCreate(BaseModel):
     event_id: int
-    tickets: int = Field(..., gt=0)
+    tickets: StrictInt = Field(..., gt=0)
 
 
 class BookingResponse(BaseModel):

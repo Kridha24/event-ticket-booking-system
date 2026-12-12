@@ -24,8 +24,25 @@ export const api = {
   login: (payload) =>
     request("/api/auth/login", { method: "POST", body: JSON.stringify(payload) }),
   getEvents: () => request("/api/events"),
+  searchEvents: (params = {}) => {
+    const query = new URLSearchParams();
+    Object.entries(params).forEach(([k, v]) => {
+      if (v !== "" && v !== null && v !== undefined && v !== "All") {
+        query.append(k, v);
+      }
+    });
+    const qs = query.toString();
+    return request(qs ? `/api/events/search?${qs}` : "/api/events");
+  },
   createEvent: (payload) =>
     request("/api/events", { method: "POST", body: JSON.stringify(payload) }),
+  updateEvent: (id, payload) =>
+    request(`/api/events/${id}`, { method: "PUT", body: JSON.stringify(payload) }),
+  addSeats: (id, seats) =>
+    request(`/api/events/${id}/add-seats`, {
+      method: "POST",
+      body: JSON.stringify({ seats }),
+    }),
   deleteEvent: (id) => request(`/api/events/${id}`, { method: "DELETE" }),
   bookTickets: (payload) =>
     request("/api/bookings", { method: "POST", body: JSON.stringify(payload) }),

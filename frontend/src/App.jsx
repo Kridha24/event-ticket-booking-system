@@ -10,6 +10,15 @@ function parseJwt(token) {
   }
 }
 
+function toDatetimeLocal(isoString) {
+  if (!isoString) return "";
+  const d = new Date(isoString);
+  const pad = (n) => String(n).padStart(2, "0");
+  return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(
+    d.getHours()
+  )}:${pad(d.getMinutes())}`;
+}
+
 const CATEGORIES = ["All", "Concert", "Tech", "Comedy", "Sports"];
 
 export default function App() {
@@ -24,9 +33,13 @@ export default function App() {
   const [activeTab, setActiveTab] = useState("discover"); // discover | tickets | admin
   const [selectedCategory, setSelectedCategory] = useState("All");
   const [searchQuery, setSearchQuery] = useState("");
+  const [maxPrice, setMaxPrice] = useState("");
   const [showAuthModal, setShowAuthModal] = useState(false);
   const [authMode, setAuthMode] = useState("login");
   const [loading, setLoading] = useState(false);
+
+  const [editingEvent, setEditingEvent] = useState(null);
+  const [seatInputs, setSeatInputs] = useState({});
 
   const [authForm, setAuthForm] = useState({ name: "", email: "", password: "" });
   const [eventForm, setEventForm] = useState({
@@ -45,9 +58,22 @@ export default function App() {
     setTimeout(() => setNotice({ type: "", text: "" }), 4000);
   };
 
-  const loadEvents = async () => {
+  const loadEvents = async (overrides = {}) => {
     try {
-      const data = await api.getEvents();
+      const cat = overrides.category ?? selectedCategory;
+      const q = overrides.q ?? searchQuery;
+      const price = overrides.maxPrice ?? maxPrice;
+
+      const hasFilters =
+        (cat && cat !== "All") || q.trim() !== "" || price !== "";
+
+      const data = hasFilters
+        ? await api.searchEvents({
+            category: cat !== "All" ? cat : undefined,
+            name: q.trim() || undefined,
+            max_price: price !== "" ? Number(price) : undefined,
+          })
+        : await api.getEvents();
       setEvents(data);
     } catch (err) {
       showNotice("error", err.message);
@@ -65,8 +91,11 @@ export default function App() {
   };
 
   useEffect(() => {
-    loadEvents();
-  }, []);
+    const timer = setTimeout(() => {
+      loadEvents();
+    }, 250);
+    return () => clearTimeout(timer);
+  }, [selectedCategory, searchQuery, maxPrice]);
 
   useEffect(() => {
     if (token) {
@@ -78,21 +107,6 @@ export default function App() {
       if (activeTab !== "discover") setActiveTab("discover");
     }
   }, [token]);
-
-  const filteredEvents = useMemo(() => {
-    return events.filter((ev) => {
-      const matchesCat =
-        selectedCategory === "All" ||
-        ev.category.toLowerCase() === selectedCategory.toLowerCase();
-      const q = searchQuery.trim().toLowerCase();
-      const matchesQuery =
-        !q ||
-        ev.name.toLowerCase().includes(q) ||
-        ev.venue.toLowerCase().includes(q) ||
-        ev.event_code.toLowerCase().includes(q);
-      return matchesCat && matchesQuery;
-    });
-  }, [events, selectedCategory, searchQuery]);
 
   const activeBookingsCount = useMemo(
     () => bookings.filter((b) => b.status === "confirmed").length,
@@ -158,6 +172,46 @@ export default function App() {
       showNotice("error", err.message);
     } finally {
       setLoading(false);
+    }
+  };
+
+  const handleUpdateEvent = async (e) => {
+    e.preventDefault();
+    if (!editingEvent) return;
+    setLoading(true);
+    try {
+      await api.updateEvent(editingEvent.id, {
+        event_code: editingEvent.event_code,
+        name: editingEvent.name,
+        venue: editingEvent.venue,
+        category: editingEvent.category,
+        date_time: new Date(editingEvent.date_time).toISOString(),
+        ticket_price: Number(editingEvent.ticket_price),
+        seats_available: Number(editingEvent.seats_available),
+      });
+      setEditingEvent(null);
+      await loadEvents();
+      showNotice("success", "Event updated.");
+    } catch (err) {
+      showNotice("error", err.message);
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  const handleAddSeats = async (eventId) => {
+    const seatsToAdd = Number(seatInputs[eventId] || 10);
+    if (!Number.isInteger(seatsToAdd) || seatsToAdd <= 0) {
+      showNotice("error", "Enter a positive whole number of seats.");
+      return;
+    }
+    try {
+      await api.addSeats(eventId, seatsToAdd);
+      setSeatInputs({ ...seatInputs, [eventId]: "" });
+      await loadEvents();
+      showNotice("success", `Added ${seatsToAdd} seat(s).`);
+    } catch (err) {
+      showNotice("error", err.message);
     }
   };
 
@@ -369,6 +423,124 @@ export default function App() {
         </div>
       )}
 
+      {/* Edit Event Modal (Admin) */}
+      {editingEvent && user?.role === "admin" && (
+        <div className="modal-backdrop" onClick={() => setEditingEvent(null)}>
+          <div className="modal-card" onClick={(e) => e.stopPropagation()}>
+            <div className="modal-header">
+              <h2>Edit Event ({editingEvent.event_code})</h2>
+              <button className="close-btn" onClick={() => setEditingEvent(null)}>
+                ×
+              </button>
+            </div>
+            <form onSubmit={handleUpdateEvent} className="stack-form">
+              <div className="two-col">
+                <label className="field">
+                  <span>Event Code</span>
+                  <input
+                    required
+                    value={editingEvent.event_code}
+                    onChange={(e) =>
+                      setEditingEvent({ ...editingEvent, event_code: e.target.value })
+                    }
+                  />
+                </label>
+                <label className="field">
+                  <span>Category</span>
+                  <select
+                    value={editingEvent.category}
+                    onChange={(e) =>
+                      setEditingEvent({ ...editingEvent, category: e.target.value })
+                    }
+                  >
+                    <option value="Concert">Concert</option>
+                    <option value="Tech">Tech</option>
+                    <option value="Comedy">Comedy</option>
+                    <option value="Sports">Sports</option>
+                  </select>
+                </label>
+              </div>
+              <label className="field">
+                <span>Event Title</span>
+                <input
+                  required
+                  value={editingEvent.name}
+                  onChange={(e) =>
+                    setEditingEvent({ ...editingEvent, name: e.target.value })
+                  }
+                />
+              </label>
+              <label className="field">
+                <span>Venue</span>
+                <input
+                  required
+                  value={editingEvent.venue}
+                  onChange={(e) =>
+                    setEditingEvent({ ...editingEvent, venue: e.target.value })
+                  }
+                />
+              </label>
+              <div className="three-col">
+                <label className="field">
+                  <span>Date & Time</span>
+                  <input
+                    type="datetime-local"
+                    required
+                    value={editingEvent.date_time}
+                    onChange={(e) =>
+                      setEditingEvent({ ...editingEvent, date_time: e.target.value })
+                    }
+                  />
+                </label>
+                <label className="field">
+                  <span>Price (₹)</span>
+                  <input
+                    type="number"
+                    min="0"
+                    step="0.01"
+                    required
+                    value={editingEvent.ticket_price}
+                    onChange={(e) =>
+                      setEditingEvent({
+                        ...editingEvent,
+                        ticket_price: e.target.value,
+                      })
+                    }
+                  />
+                </label>
+                <label className="field">
+                  <span>Seats</span>
+                  <input
+                    type="number"
+                    min="0"
+                    required
+                    value={editingEvent.seats_available}
+                    onChange={(e) =>
+                      setEditingEvent({
+                        ...editingEvent,
+                        seats_available: e.target.value,
+                      })
+                    }
+                  />
+                </label>
+              </div>
+              <div className="form-actions">
+                <button
+                  type="button"
+                  className="btn-ghost"
+                  onClick={() => setEditingEvent(null)}
+                >
+                  Cancel
+                </button>
+                <button type="submit" className="btn-primary" disabled={loading}>
+                  {loading ? "Saving..." : "Save Changes"}
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
+
       <main className="main-content">
         {/* DISCOVER TAB */}
         {activeTab === "discover" && (
@@ -381,12 +553,20 @@ export default function App() {
                   inventory.
                 </p>
               </div>
-              <div className="search-box">
+              <div className="search-box" style={{ display: "flex", gap: "8px" }}>
                 <input
                   type="search"
-                  placeholder="Search by event, city, or code..."
+                  placeholder="Search by event name..."
                   value={searchQuery}
                   onChange={(e) => setSearchQuery(e.target.value)}
+                />
+                <input
+                  type="number"
+                  min="0"
+                  placeholder="Max ₹"
+                  style={{ width: "110px" }}
+                  value={maxPrice}
+                  onChange={(e) => setMaxPrice(e.target.value)}
                 />
               </div>
             </section>
@@ -403,14 +583,14 @@ export default function App() {
               ))}
             </div>
 
-            {filteredEvents.length === 0 ? (
+            {events.length === 0 ? (
               <div className="empty-state">
                 <h3>No matching events found</h3>
                 <p>Try clearing your search or switching category filters.</p>
               </div>
             ) : (
               <div className="events-grid">
-                {filteredEvents.map((ev) => {
+                {events.map((ev) => {
                   const dateObj = new Date(ev.date_time);
                   const isLow = ev.seats_available > 0 && ev.seats_available <= 15;
                   const isSoldOut = ev.seats_available === 0;
@@ -502,17 +682,69 @@ export default function App() {
                               ? `Book · ₹${(ev.ticket_price * qty).toLocaleString("en-IN")}`
                               : "Sign in to Book"}
                           </button>
+                        </div>
 
-                          {user?.role === "admin" && (
+                        {user?.role === "admin" && (
+                          <div
+                            style={{
+                              display: "flex",
+                              gap: "6px",
+                              marginTop: "10px",
+                              paddingTop: "10px",
+                              borderTop: "1px solid #eee",
+                              alignItems: "center",
+                            }}
+                          >
+                            <input
+                              type="number"
+                              min="1"
+                              placeholder="+10"
+                              value={seatInputs[ev.id] ?? ""}
+                              onChange={(e) =>
+                                setSeatInputs({
+                                  ...seatInputs,
+                                  [ev.id]: e.target.value,
+                                })
+                              }
+                              style={{
+                                width: "64px",
+                                padding: "6px 8px",
+                                borderRadius: "8px",
+                                border: "1px solid #ddd",
+                                fontSize: "12px",
+                              }}
+                            />
                             <button
+                              type="button"
+                              className="btn-ghost"
+                              style={{ padding: "6px 10px", fontSize: "12px" }}
+                              onClick={() => handleAddSeats(ev.id)}
+                            >
+                              + Seats
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-ghost"
+                              style={{ padding: "6px 10px", fontSize: "12px" }}
+                              onClick={() =>
+                                setEditingEvent({
+                                  ...ev,
+                                  date_time: toDatetimeLocal(ev.date_time),
+                                })
+                              }
+                            >
+                              Edit
+                            </button>
+                            <button
+                              type="button"
                               className="btn-icon-danger"
-                              title="Delete Event"
+                              style={{ marginLeft: "auto" }}
                               onClick={() => handleDeleteEvent(ev.id)}
                             >
                               Delete
                             </button>
-                          )}
-                        </div>
+                          </div>
+                        )}
                       </div>
                     </article>
                   );
