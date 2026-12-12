@@ -1,5 +1,5 @@
 from datetime import datetime
-from pydantic import BaseModel, EmailStr
+from pydantic import BaseModel, EmailStr, Field, StrictInt
 
 
 class UserRegister(BaseModel):
@@ -33,8 +33,22 @@ class EventCreate(BaseModel):
     venue: str
     category: str
     date_time: datetime
-    ticket_price: float
-    seats_available: int
+    ticket_price: float = Field(..., ge=0)
+    seats_available: int = Field(..., ge=0)
+
+
+class EventUpdate(BaseModel):
+    event_code: str
+    name: str
+    venue: str
+    category: str
+    date_time: datetime
+    ticket_price: float = Field(..., ge=0)
+    seats_available: int = Field(..., ge=0)
+
+
+class AddSeatsRequest(BaseModel):
+    seats: StrictInt = Field(..., gt=0)
 
 
 class EventResponse(BaseModel):
@@ -48,9 +62,6 @@ class EventResponse(BaseModel):
     seats_available: int
 
     model_config = {"from_attributes": True}
-
-
-from pydantic import Field
 
 
 class BookingCreate(BaseModel):
