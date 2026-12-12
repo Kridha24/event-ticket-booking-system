@@ -189,3 +189,19 @@ class SeatHoldResponse(BaseModel):
     released: bool
 
     model_config = ConfigDict(from_attributes=True)
+
+
+class WaitlistJoinRequest(BaseModel):
+    tickets: StrictInt = Field(default=1, gt=0)
+
+
+class WaitlistEntryResponse(BaseModel):
+    id: int
+    event_id: int
+    user_id: int
+    quantity: int
+    status: str
+    created_at: datetime
+    event: BookingEventSummary | None = None
+
+    model_config = ConfigDict(from_attributes=True)

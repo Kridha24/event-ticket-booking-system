@@ -9,6 +9,7 @@ import { EMPTY_FILTERS, hasActiveFilters, toSearchParams } from "../lib/filters"
 export function useStagePassData(token, user, showNotice) {
   const [events, setEvents] = useState([]);
   const [bookings, setBookings] = useState([]);
+  const [waitlist, setWaitlist] = useState([]);
   const [allBookings, setAllBookings] = useState([]);
   const [usersList, setUsersList] = useState([]);
   const [analytics, setAnalytics] = useState(null);
@@ -34,9 +35,15 @@ export function useStagePassData(token, user, showNotice) {
   const loadBookings = useCallback(async () => {
     if (!token) return;
     try {
-      setBookings(await api.getMyBookings());
+      const [bData, wData] = await Promise.all([
+        api.getMyBookings(),
+        api.getMyWaitlist().catch(() => []),
+      ]);
+      setBookings(bData);
+      setWaitlist(wData);
     } catch {
       setBookings([]);
+      setWaitlist([]);
     }
   }, [token]);
 
@@ -80,6 +87,7 @@ export function useStagePassData(token, user, showNotice) {
     } else if (!token) {
       setEvents([]);
       setBookings([]);
+      setWaitlist([]);
       setAllBookings([]);
       setUsersList([]);
       setAnalytics(null);
@@ -96,6 +104,7 @@ export function useStagePassData(token, user, showNotice) {
   return {
     events,
     bookings,
+    waitlist,
     allBookings,
     usersList,
     analytics,

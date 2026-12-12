@@ -64,6 +64,7 @@ export default function App() {
   const {
     events,
     bookings,
+    waitlist,
     allBookings,
     usersList,
     analytics,
@@ -240,6 +241,26 @@ export default function App() {
     }
   };
 
+  const handleJoinWaitlist = async (ev) => {
+    try {
+      await api.joinWaitlist(ev.id, 1);
+      await refreshAll();
+      showNotice("success", `Joined waitlist for ${ev.name}!`);
+    } catch (err) {
+      showNotice("error", err.message);
+    }
+  };
+
+  const handleLeaveWaitlist = async (eventId) => {
+    try {
+      await api.leaveWaitlist(eventId);
+      await refreshAll();
+      showNotice("success", "Removed from waitlist.");
+    } catch (err) {
+      showNotice("error", err.message);
+    }
+  };
+
   const requestCancelBooking = (booking) => {
     setConfirmAction({
       title: `Cancel Booking #${booking.id}?`,
@@ -332,20 +353,25 @@ export default function App() {
                     />
                   ) : (
                     <div className="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3">
-                      {events.map((ev) => (
-                        <EventCard
-                          key={ev.id}
-                          event={ev}
-                          user={user}
-                          now={now}
-                          onSelect={setSelectedEvent}
-                          onAddSeats={handleAddSeats}
-                          onEdit={(item) =>
-                            setEditingEvent({ ...item, date_time: toDatetimeLocal(item.date_time) })
-                          }
-                          onDelete={requestDeleteEvent}
-                        />
-                      ))}
+                      {events.map((ev) => {
+                        const wl = waitlist.find((w) => w.event_id === ev.id);
+                        return (
+                          <EventCard
+                            key={ev.id}
+                            event={ev}
+                            user={user}
+                            now={now}
+                            waitlistStatus={wl?.status ?? null}
+                            onSelect={setSelectedEvent}
+                            onJoinWaitlist={handleJoinWaitlist}
+                            onAddSeats={handleAddSeats}
+                            onEdit={(item) =>
+                              setEditingEvent({ ...item, date_time: toDatetimeLocal(item.date_time) })
+                            }
+                            onDelete={requestDeleteEvent}
+                          />
+                        );
+                      })}
                     </div>
                   )}
                 </>
@@ -414,6 +440,67 @@ export default function App() {
                           onViewPass={setSelectedPass}
                         />
                       ))}
+                    </div>
+                  )}
+
+                  {waitlist.filter((w) => w.status !== "CONVERTED").length > 0 && (
+                    <div className="mt-8">
+                      <SectionHeader
+                        title="My Waitlist"
+                        subtitle="Priority notifications when sold-out seats open up."
+                      />
+                      <div className="grid gap-3 sm:grid-cols-2">
+                        {waitlist
+                          .filter((w) => w.status !== "CONVERTED")
+                          .map((w) => (
+                            <div
+                              key={w.id}
+                              className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-white/15 bg-ink-850/85 p-4"
+                            >
+                              <div>
+                                <div className="flex items-center gap-2">
+                                  <strong className="text-sm text-white">
+                                    {w.event?.name ?? `Event #${w.event_id}`}
+                                  </strong>
+                                  <span
+                                    className={`rounded-full px-2 py-0.5 text-[10px] font-extrabold uppercase ${
+                                      w.status === "NOTIFIED"
+                                        ? "bg-emerald-500/20 text-emerald-300"
+                                        : "bg-amber-500/20 text-amber-300"
+                                    }`}
+                                  >
+                                    {w.status === "NOTIFIED" ? "Seats Unlocked!" : "Waiting"}
+                                  </span>
+                                </div>
+                                <span className="text-xs text-slate-400">
+                                  Requested {w.quantity} ticket(s)
+                                </span>
+                              </div>
+                              <div className="flex gap-2">
+                                {w.status === "NOTIFIED" && w.event && (
+                                  <Button
+                                    size="sm"
+                                    onClick={() => {
+                                      setSelectedEvent(
+                                        events.find((ev) => ev.id === w.event_id) ?? w.event
+                                      );
+                                      setActiveTab("discover");
+                                    }}
+                                  >
+                                    Book Now
+                                  </Button>
+                                )}
+                                <Button
+                                  variant="ghost"
+                                  size="sm"
+                                  onClick={() => handleLeaveWaitlist(w.event_id)}
+                                >
+                                  Leave
+                                </Button>
+                              </div>
+                            </div>
+                          ))}
+                      </div>
                     </div>
                   )}
                 </section>

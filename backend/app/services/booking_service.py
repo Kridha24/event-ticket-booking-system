@@ -4,7 +4,7 @@ from fastapi import HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from app.models import Booking, Event, EventTier, PromoCode, SeatHold, User
+from app.models import Booking, Event, EventTier, PromoCode, SeatHold, User, WaitlistEntry
 from app.schemas import BookingCreate, SeatHoldRequest, VerifyPassResponse
 from app.security import compute_pass_hmac, format_signed_pass_token, parse_signed_pass_token
 
@@ -212,6 +212,11 @@ def create_booking(
         SeatHold.user_id == current_user.id,
         SeatHold.released.is_(False),
     ).update({"released": True})
+    db.query(WaitlistEntry).filter(
+        WaitlistEntry.event_id == event.id,
+        WaitlistEntry.user_id == current_user.id,
+        WaitlistEntry.status.in_(["WAITING", "NOTIFIED"]),
+    ).update({"status": "CONVERTED"})
     booking = Booking(
         user_id=current_user.id,
         event_id=event.id,
@@ -295,6 +300,7 @@ def cancel_user_booking(db: Session, current_user: User, booking_id: int) -> Boo
     event = db.query(Event).filter(Event.id == booking.event_id).with_for_update().first()
     if event:
         _ensure_future_event(event)
+        was_sold_out = event.seats_available == 0
         event.seats_available += booking.tickets
         if booking.tier_name:
             tier = (
@@ -308,6 +314,23 @@ def cancel_user_booking(db: Session, current_user: User, booking_id: int) -> Boo
             )
             if tier:
                 tier.seats_available += booking.tickets
+        if was_sold_out and event.seats_available > 0:
+            budget = event.seats_available
+            waiting = (
+                db.query(WaitlistEntry)
+                .filter(
+                    WaitlistEntry.event_id == event.id,
+                    WaitlistEntry.status == "WAITING",
+                )
+                .order_by(WaitlistEntry.created_at.asc())
+                .all()
+            )
+            for entry in waiting:
+                if entry.quantity <= budget:
+                    entry.status = "NOTIFIED"
+                    budget -= entry.quantity
+                if budget <= 0:
+                    break
 
     if booking.promo_code:
         promo = db.query(PromoCode).filter(PromoCode.code == booking.promo_code).with_for_update().first()
@@ -388,4 +411,61 @@ def verify_and_checkin_pass(
         event_name=event.name if event else None,
         tickets=booking.tickets,
         checked_in_at=booking.checked_in_at,
+    )
+
+
+def join_waitlist(
+    db: Session,
+    current_user: User,
+    event_id: int,
+    tickets: int = 1,
+) -> WaitlistEntry:
+    event = db.query(Event).filter(Event.id == event_id).first()
+    if not event:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
+    _ensure_future_event(event)
+    if event.seats_available > 0:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Seats are still available; book directly",
+        )
+    existing = (
+        db.query(WaitlistEntry)
+        .filter(WaitlistEntry.event_id == event_id, WaitlistEntry.user_id == current_user.id)
+        .first()
+    )
+    if existing:
+        existing.quantity = tickets
+        if existing.status == "CONVERTED":
+            existing.status = "WAITING"
+        db.commit()
+        db.refresh(existing)
+        return existing
+
+    entry = WaitlistEntry(
+        event_id=event_id,
+        user_id=current_user.id,
+        quantity=tickets,
+        status="WAITING",
+    )
+    db.add(entry)
+    db.commit()
+    db.refresh(entry)
+    return entry
+
+
+def leave_waitlist(db: Session, current_user: User, event_id: int) -> None:
+    db.query(WaitlistEntry).filter(
+        WaitlistEntry.event_id == event_id,
+        WaitlistEntry.user_id == current_user.id,
+    ).delete()
+    db.commit()
+
+
+def list_my_waitlist(db: Session, current_user: User) -> list[WaitlistEntry]:
+    return (
+        db.query(WaitlistEntry)
+        .filter(WaitlistEntry.user_id == current_user.id)
+        .order_by(WaitlistEntry.created_at.desc())
+        .all()
     )

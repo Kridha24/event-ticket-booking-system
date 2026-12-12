@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 from app import models  # noqa: F401
 from app.config import settings
 from app.database import Base, engine, get_db
-from app.routers import auth, bookings, events, promos
+from app.routers import auth, bookings, events, promos, waitlist
 
 logging.basicConfig(
     level=logging.INFO,
@@ -52,6 +52,7 @@ app.include_router(auth.router)
 app.include_router(events.router)
 app.include_router(bookings.router)
 app.include_router(promos.router)
+app.include_router(waitlist.router)
 
 
 @app.get("/health")

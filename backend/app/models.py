@@ -71,6 +71,30 @@ class SeatHold(Base):
     released = Column(Boolean, default=False, nullable=False)
 
 
+class WaitlistEntry(Base):
+    __tablename__ = "waitlist_entries"
+    __table_args__ = (
+        UniqueConstraint("event_id", "user_id", name="uq_waitlist_event_user"),
+    )
+
+    id = Column(Integer, primary_key=True, index=True)
+    event_id = Column(
+        Integer, ForeignKey("events.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    quantity = Column(Integer, default=1, nullable=False)
+    status = Column(String, default="WAITING", nullable=False, index=True)
+    created_at = Column(
+        DateTime(timezone=True),
+        default=lambda: datetime.now(timezone.utc),
+        nullable=False,
+    )
+
+    event = relationship("Event")
+
+
 class PromoCode(Base):
     __tablename__ = "promo_codes"
 

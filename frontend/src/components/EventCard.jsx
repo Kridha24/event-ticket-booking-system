@@ -64,7 +64,17 @@ function AdminControls({ event, onAddSeats, onEdit, onDelete }) {
  * Clean discovery card: shows event artwork, title, date/venue, price, and
  * seat availability. Clicking opens the full EventDetailPage checkout view.
  */
-function EventCard({ event, user, now, onSelect, onAddSeats, onEdit, onDelete }) {
+function EventCard({
+  event,
+  user,
+  now,
+  waitlistStatus = null,
+  onSelect,
+  onJoinWaitlist,
+  onAddSeats,
+  onEdit,
+  onDelete,
+}) {
   const status = getEventStatus(event, now);
   const isAdmin = user?.role === "admin";
   const badgeTone = status.isSoldOut ? "sold" : status.isLow ? "low" : "ok";
@@ -127,16 +137,36 @@ function EventCard({ event, user, now, onSelect, onAddSeats, onEdit, onDelete })
         </div>
 
         {!isAdmin && (
-          <Button
-            className="w-full"
-            disabled={!status.canBook}
-            onClick={(e) => {
-              e.stopPropagation();
-              onSelect?.(event);
-            }}
-          >
-            {ctaLabel}
-          </Button>
+          <div className="flex flex-col gap-2">
+            <Button
+              className="w-full"
+              disabled={!status.canBook}
+              onClick={(e) => {
+                e.stopPropagation();
+                onSelect?.(event);
+              }}
+            >
+              {ctaLabel}
+            </Button>
+            {status.isSoldOut && !status.isStarted && onJoinWaitlist && (
+              <Button
+                variant="ghost"
+                size="sm"
+                className="w-full"
+                disabled={waitlistStatus === "WAITING"}
+                onClick={(e) => {
+                  e.stopPropagation();
+                  onJoinWaitlist(event);
+                }}
+              >
+                {waitlistStatus === "WAITING"
+                  ? "On Waitlist ✓"
+                  : waitlistStatus === "NOTIFIED"
+                    ? "Seats Unlocked — Book Now!"
+                    : "Join Waitlist"}
+              </Button>
+            )}
+          </div>
         )}
 
         {isAdmin && (

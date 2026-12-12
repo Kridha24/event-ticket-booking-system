@@ -13,6 +13,8 @@ from app.schemas import (
     EventUpdate,
     SeatHoldRequest,
     SeatHoldResponse,
+    WaitlistEntryResponse,
+    WaitlistJoinRequest,
 )
 from app.security import get_current_user, require_admin
 from app.services import booking_service, event_service
@@ -80,6 +82,26 @@ def release_event_hold(
     current_user: User = Depends(get_current_user),
 ):
     booking_service.release_seat_hold(db, current_user, event_id)
+    return None
+
+
+@router.post("/{event_id}/waitlist", response_model=WaitlistEntryResponse, status_code=status.HTTP_201_CREATED)
+def join_event_waitlist(
+    event_id: int,
+    payload: WaitlistJoinRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return booking_service.join_waitlist(db, current_user, event_id, payload.tickets)
+
+
+@router.delete("/{event_id}/waitlist", status_code=status.HTTP_204_NO_CONTENT)
+def leave_event_waitlist(
+    event_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    booking_service.leave_waitlist(db, current_user, event_id)
     return None
 
 

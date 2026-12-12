@@ -68,6 +68,14 @@ export const api = {
     }),
   releaseHold: (eventId) =>
     request(`/api/events/${eventId}/hold`, { method: "DELETE" }),
+  joinWaitlist: (eventId, tickets = 1) =>
+    request(`/api/events/${eventId}/waitlist`, {
+      method: "POST",
+      body: JSON.stringify({ tickets }),
+    }),
+  leaveWaitlist: (eventId) =>
+    request(`/api/events/${eventId}/waitlist`, { method: "DELETE" }),
+  getMyWaitlist: () => request("/api/waitlist/me"),
   getMyBookings: () => request("/api/bookings/me"),
   cancelBooking: (id) => request(`/api/bookings/${id}/cancel`, { method: "POST" }),
   verifyPass: (token) =>
