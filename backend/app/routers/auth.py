@@ -3,8 +3,15 @@ from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import User
 from app.rate_limit import enforce_auth_rate_limit
-from app.schemas import TokenResponse, UserLogin, UserRegister, UserResponse
-from app.security import create_access_token, hash_password, verify_password
+from app.schemas import (
+    ProfileUpdateResponse,
+    TokenResponse,
+    UserLogin,
+    UserProfileUpdate,
+    UserRegister,
+    UserResponse,
+)
+from app.security import create_access_token, get_current_user, hash_password, verify_password
 
 router = APIRouter(prefix="/api/auth", tags=["Authentication"])
 
@@ -52,3 +59,23 @@ def login_user(payload: UserLogin, db: Session = Depends(get_db)):
         {"sub": user.email, "name": user.name, "role": user.role, "user_id": user.id}
     )
     return TokenResponse(access_token=token)
+
+
+@router.put("/me", response_model=ProfileUpdateResponse)
+def update_my_profile(
+    payload: UserProfileUpdate,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    current_user.name = payload.name.strip()
+    db.commit()
+    db.refresh(current_user)
+    token = create_access_token(
+        {
+            "sub": current_user.email,
+            "name": current_user.name,
+            "role": current_user.role,
+            "user_id": current_user.id,
+        }
+    )
+    return ProfileUpdateResponse(user=current_user, access_token=token)

@@ -27,6 +27,16 @@ class TokenResponse(BaseModel):
     token_type: str = "bearer"
 
 
+class UserProfileUpdate(BaseModel):
+    name: str = Field(..., min_length=1, max_length=100)
+
+
+class ProfileUpdateResponse(BaseModel):
+    user: UserResponse
+    access_token: str
+    token_type: str = "bearer"
+
+
 class EventCreate(BaseModel):
     event_code: str = Field(..., min_length=1)
     name: str = Field(..., min_length=1)
