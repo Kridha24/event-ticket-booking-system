@@ -48,6 +48,8 @@ export default function SettingsPage({
   activeBookingsCount,
   theme,
   onThemeChange,
+  colorMode = "dark",
+  onColorModeChange,
   motionEnabled,
   onMotionChange,
   onUpdateProfile,
@@ -137,6 +139,36 @@ export default function SettingsPage({
 
       {section === "appearance" && (
         <Panel className="flex flex-col gap-6 animate-fade-up">
+          {onColorModeChange && (
+            <div className="flex flex-wrap items-center justify-between gap-4 border-b border-white/10 pb-5">
+              <div>
+                <h3 className="text-lg font-bold text-white">Display Theme</h3>
+                <p className="text-xs text-slate-400">
+                  Switch between Dark Aurora and crisp Light Mode.
+                </p>
+              </div>
+              <div className="flex gap-2 rounded-2xl border border-white/15 bg-white/5 p-1">
+                {[
+                  ["dark", "🌙 Dark"],
+                  ["light", "☀️ Light"],
+                ].map(([mode, label]) => (
+                  <button
+                    key={mode}
+                    type="button"
+                    onClick={() => onColorModeChange(mode)}
+                    className={`rounded-xl px-4 py-1.5 text-xs font-extrabold transition ${
+                      colorMode === mode
+                        ? "bg-linear-to-r from-indigo-500 to-fuchsia-500 text-white shadow-md"
+                        : "text-slate-300 hover:text-white"
+                    }`}
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            </div>
+          )}
+
           <div>
             <h3 className="text-lg font-bold text-white">Color Palette</h3>
             <p className="text-xs text-slate-400">

@@ -16,16 +16,18 @@ function StatCard({ label, value, sub, accent = "text-white" }) {
 
 /**
  * Full-stack Admin Control Center:
- * - Backend Health & Infrastructure status
- * - Live Revenue, Tickets Sold, Active Events & Promo Redemptions
- * - Per-Event Inventory & Occupancy breakdown
- * - Global Customer Bookings Feed across all users
+ * - Backend Health & PostgreSQL status
+ * - Financial Telemetry: Gross Revenue, Promo Discounts Given, Cancelled Value, Avg Order Value
+ * - User & Capacity Telemetry: Registered Users, Admins, Overall Occupancy %
+ * - Per-Event Revenue & Occupancy breakdown
+ * - Registered Users Directory + Promo Codes + Recent Customer Bookings Feed
  */
 export default function AdminDashboard({
   analytics,
   health,
   promos = [],
   allBookings = [],
+  users = [],
   onRefresh,
   onNavigate,
 }) {
@@ -37,7 +39,7 @@ export default function AdminDashboard({
         <SectionHeader
           className="mb-0"
           title="Admin Control Center"
-          subtitle="Live backend health, revenue analytics, inventory occupancy, promos, and all customer bookings."
+          subtitle="Complete backend telemetry: financials, discounts, cancellations, registered users, and live DB health."
         />
         <div className="flex flex-wrap gap-2">
           <Button variant="ghost" size="sm" onClick={onRefresh}>
@@ -49,8 +51,8 @@ export default function AdminDashboard({
         </div>
       </div>
 
-      {/* KPI Cards */}
-      <div className="mb-6 grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+      {/* Primary KPIs */}
+      <div className="mb-4 grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
         <StatCard
           label="Backend & PostgreSQL"
           value={dbHealthy ? "Connected" : "Checking..."}
@@ -60,20 +62,48 @@ export default function AdminDashboard({
         <StatCard
           label="Gross Confirmed Revenue"
           value={analytics ? formatINR(analytics.total_revenue) : "—"}
-          sub="Confirmed bookings total"
+          sub={`Avg Order: ${analytics ? formatINR(analytics.avg_order_value ?? 0) : "—"}`}
           accent="text-cyan-300"
         />
         <StatCard
-          label="Total Tickets Sold"
-          value={analytics ? analytics.total_tickets_sold : "—"}
-          sub={`${allBookings.length} total booking records`}
-          accent="text-fuchsia-300"
+          label="Registered Users"
+          value={analytics ? `${analytics.total_users ?? users.length}` : "—"}
+          sub={`${analytics?.total_admins ?? 1} Admin(s) · ${(analytics?.total_users ?? 0) - (analytics?.total_admins ?? 0)} Customer(s)`}
+          accent="text-indigo-300"
         />
         <StatCard
-          label="Active Events & Promos"
-          value={analytics ? `${analytics.total_events} / ${promos.length}` : "—"}
-          sub="Live events / Promo codes"
+          label="Overall Seat Occupancy"
+          value={analytics ? `${analytics.overall_occupancy_pct ?? 0}%` : "—"}
+          sub={`${analytics?.total_tickets_sold ?? 0} / ${analytics?.total_capacity ?? 0} seats sold`}
+          accent="text-fuchsia-300"
+        />
+      </div>
+
+      {/* Secondary Financial & Booking Telemetry */}
+      <div className="mb-6 grid gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
+        <StatCard
+          label="Promo Discounts Given"
+          value={analytics ? formatINR(analytics.total_discount_given ?? 0) : "—"}
+          sub={`${promos.length} active promo code(s)`}
           accent="text-amber-300"
+        />
+        <StatCard
+          label="Cancelled / Refunded Value"
+          value={analytics ? formatINR(analytics.cancelled_revenue ?? 0) : "—"}
+          sub={`${analytics?.cancelled_bookings_count ?? 0} cancelled booking(s)`}
+          accent="text-rose-400"
+        />
+        <StatCard
+          label="Confirmed Bookings"
+          value={analytics ? `${analytics.confirmed_bookings_count ?? 0}` : "—"}
+          sub={`${allBookings.length} total booking records`}
+          accent="text-emerald-400"
+        />
+        <StatCard
+          label="Hosted Events"
+          value={analytics ? `${analytics.total_events}` : "—"}
+          sub="Upcoming & active catalog"
+          accent="text-white"
         />
       </div>
 
@@ -123,8 +153,37 @@ export default function AdminDashboard({
         </Panel>
       )}
 
-      {/* 2-Col: Active Promos + Global Bookings Feed */}
-      <div className="grid gap-6 lg:grid-cols-[0.8fr_1.2fr]">
+      {/* Registered Users + Promo Codes + Recent Customer Bookings */}
+      <div className="grid gap-6 lg:grid-cols-3">
+        <Panel>
+          <h3 className="font-display mb-3 text-lg font-extrabold text-white">
+            Registered Users ({users.length})
+          </h3>
+          {users.length === 0 ? (
+            <p className="text-xs text-slate-400">No users found.</p>
+          ) : (
+            <div className="max-h-72 divide-y divide-white/10 overflow-y-auto text-xs">
+              {users.map((u) => (
+                <div key={u.id} className="flex items-center justify-between gap-2 py-2.5">
+                  <div className="min-w-0">
+                    <div className="truncate font-bold text-white">{u.name}</div>
+                    <div className="truncate text-slate-400">{u.email}</div>
+                  </div>
+                  <span
+                    className={`shrink-0 rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${
+                      u.role === "admin"
+                        ? "bg-purple-500/20 text-purple-300"
+                        : "bg-cyan-500/20 text-cyan-300"
+                    }`}
+                  >
+                    {u.role}
+                  </span>
+                </div>
+              ))}
+            </div>
+          )}
+        </Panel>
+
         <Panel>
           <div className="mb-3 flex items-center justify-between">
             <h3 className="font-display text-lg font-extrabold text-white">Promo Codes</h3>
@@ -158,28 +217,26 @@ export default function AdminDashboard({
           {allBookings.length === 0 ? (
             <p className="text-xs text-slate-400">No customer bookings recorded yet.</p>
           ) : (
-            <div className="max-h-80 overflow-x-auto overflow-y-auto">
+            <div className="max-h-72 overflow-x-auto overflow-y-auto">
               <table className="w-full text-left text-xs">
                 <thead>
                   <tr className="border-b border-white/10 text-slate-400">
-                    <th className="py-2 pr-3">ID</th>
-                    <th className="py-2 pr-3">Event</th>
-                    <th className="py-2 pr-3">User</th>
-                    <th className="py-2 pr-3">Qty</th>
-                    <th className="py-2 pr-3">Total</th>
+                    <th className="py-2 pr-2">ID</th>
+                    <th className="py-2 pr-2">Event</th>
+                    <th className="py-2 pr-2">Qty</th>
+                    <th className="py-2 pr-2">Total</th>
                     <th className="py-2">Status</th>
                   </tr>
                 </thead>
                 <tbody className="divide-y divide-white/10 text-slate-200">
                   {allBookings.map((b) => (
                     <tr key={b.id}>
-                      <td className="py-2 pr-3 font-mono text-slate-400">#{b.id}</td>
-                      <td className="py-2 pr-3 font-semibold text-white">
-                        {b.event?.name ?? `Event #${b.event_id}`}
+                      <td className="py-2 pr-2 font-mono text-slate-400">#{b.id}</td>
+                      <td className="py-2 pr-2 font-semibold text-white">
+                        {b.event?.name ?? `#${b.event_id}`}
                       </td>
-                      <td className="py-2 pr-3 text-slate-400">User #{b.user_id}</td>
-                      <td className="py-2 pr-3">{b.tickets}</td>
-                      <td className="py-2 pr-3 font-semibold">{formatINR(b.total_price)}</td>
+                      <td className="py-2 pr-2">{b.tickets}</td>
+                      <td className="py-2 pr-2 font-semibold">{formatINR(b.total_price)}</td>
                       <td className="py-2">
                         <span
                           className={`rounded-full px-2 py-0.5 text-[10px] font-bold uppercase ${

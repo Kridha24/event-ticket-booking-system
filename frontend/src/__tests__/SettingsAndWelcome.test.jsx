@@ -34,8 +34,9 @@ describe("Sidebar, WelcomeBanner, and SettingsPage", () => {
     expect(onNavigate).toHaveBeenCalledWith("settings");
   });
 
-  it("switches Settings sections (Appearance, Profile edit, Documentation, About & GitHub, Feedback)", async () => {
+  it("switches Settings sections (Appearance, Dark/Light mode, Profile edit, Documentation, About & GitHub, Feedback)", async () => {
     const onThemeChange = vi.fn();
+    const onColorModeChange = vi.fn();
     const onUpdateProfile = vi.fn().mockResolvedValue(true);
     const onNotify = vi.fn();
     render(
@@ -44,6 +45,8 @@ describe("Sidebar, WelcomeBanner, and SettingsPage", () => {
         activeBookingsCount={2}
         theme="aurora"
         onThemeChange={onThemeChange}
+        colorMode="dark"
+        onColorModeChange={onColorModeChange}
         motionEnabled={true}
         onMotionChange={vi.fn()}
         onUpdateProfile={onUpdateProfile}
@@ -52,6 +55,9 @@ describe("Sidebar, WelcomeBanner, and SettingsPage", () => {
         onNotify={onNotify}
       />
     );
+
+    fireEvent.click(screen.getByText("☀️ Light"));
+    expect(onColorModeChange).toHaveBeenCalledWith("light");
 
     fireEvent.click(screen.getByText("Cyber Ocean"));
     expect(onThemeChange).toHaveBeenCalledWith("ocean");

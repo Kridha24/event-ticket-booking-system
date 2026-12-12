@@ -28,6 +28,9 @@ export default function App() {
   });
 
   const [theme, setTheme] = useState(() => localStorage.getItem("stagepass_theme") || "aurora");
+  const [colorMode, setColorMode] = useState(
+    () => localStorage.getItem("stagepass_color_mode") || "dark"
+  );
   const [motionEnabled, setMotionEnabled] = useState(
     () => localStorage.getItem("stagepass_motion") !== "false"
   );
@@ -38,6 +41,7 @@ export default function App() {
   const [events, setEvents] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [allBookings, setAllBookings] = useState([]);
+  const [usersList, setUsersList] = useState([]);
   const [analytics, setAnalytics] = useState(null);
   const [health, setHealth] = useState(null);
   const [promos, setPromos] = useState([]);
@@ -60,6 +64,15 @@ export default function App() {
     setTheme(nextTheme);
     localStorage.setItem("stagepass_theme", nextTheme);
   };
+
+  const handleColorModeChange = (nextMode) => {
+    setColorMode(nextMode);
+    localStorage.setItem("stagepass_color_mode", nextMode);
+  };
+
+  useEffect(() => {
+    document.documentElement.setAttribute("data-theme", colorMode);
+  }, [colorMode]);
 
   const handleMotionChange = (nextMotion) => {
     setMotionEnabled(nextMotion);
@@ -108,21 +121,24 @@ export default function App() {
   const loadAdminData = useCallback(async () => {
     if (!token || user?.role !== "admin") return;
     try {
-      const [aData, pData, hData, bData] = await Promise.all([
+      const [aData, pData, hData, bData, uData] = await Promise.all([
         api.getAnalytics(),
         api.getPromos(),
         api.getHealth().catch(() => null),
         api.getAllBookings().catch(() => []),
+        api.getUsers().catch(() => []),
       ]);
       setAnalytics(aData);
       setPromos(pData);
       setHealth(hData);
       setAllBookings(bData);
+      setUsersList(uData);
     } catch {
       setAnalytics(null);
       setPromos([]);
       setHealth(null);
       setAllBookings([]);
+      setUsersList([]);
     }
   }, [token, user?.role]);
 
@@ -152,12 +168,14 @@ export default function App() {
         api.getPromos().then(setPromos).catch(() => setPromos([]));
         api.getHealth().then(setHealth).catch(() => setHealth(null));
         api.getAllBookings().then(setAllBookings).catch(() => setAllBookings([]));
+        api.getUsers().then(setUsersList).catch(() => setUsersList([]));
       }
     } else {
       setUser(null);
       setEvents([]);
       setBookings([]);
       setAllBookings([]);
+      setUsersList([]);
       setAnalytics(null);
       setHealth(null);
       setPromos([]);
@@ -328,7 +346,7 @@ export default function App() {
 
   return (
     <div className="relative min-h-screen">
-      <AuroraBackground theme={theme} motionEnabled={motionEnabled} />
+      <AuroraBackground theme={theme} colorMode={colorMode} motionEnabled={motionEnabled} />
       <Toast notice={notice} />
 
       {!user ? (
@@ -349,6 +367,10 @@ export default function App() {
               setActiveTab(tab);
             }}
             activeBookingsCount={activeBookingsCount}
+            colorMode={colorMode}
+            onToggleColorMode={() =>
+              handleColorModeChange(colorMode === "dark" ? "light" : "dark")
+            }
             onSignIn={() => openAuthPage("login")}
             onSignUp={() => openAuthPage("signup")}
             onLogout={handleLogout}
@@ -478,6 +500,7 @@ export default function App() {
                   health={health}
                   promos={promos}
                   allBookings={allBookings}
+                  users={usersList}
                   onRefresh={loadAdminData}
                   onNavigate={(tab) => {
                     setSelectedEvent(null);
@@ -565,6 +588,8 @@ export default function App() {
                   activeBookingsCount={activeBookingsCount}
                   theme={theme}
                   onThemeChange={handleThemeChange}
+                  colorMode={colorMode}
+                  onColorModeChange={handleColorModeChange}
                   motionEnabled={motionEnabled}
                   onMotionChange={handleMotionChange}
                   onUpdateProfile={handleUpdateProfile}

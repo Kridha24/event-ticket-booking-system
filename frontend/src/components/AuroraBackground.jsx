@@ -40,7 +40,11 @@ export const THEME_PALETTES = {
  * Mutates GPU-composited `transform: translate3d(...)` via refs so scrolling
  * causes zero React re-renders.
  */
-export default function AuroraBackground({ theme = "aurora", motionEnabled = true }) {
+export default function AuroraBackground({
+  theme = "aurora",
+  colorMode = "dark",
+  motionEnabled = true,
+}) {
   const orb1Ref = useRef(null);
   const orb2Ref = useRef(null);
   const orb3Ref = useRef(null);
@@ -86,7 +90,9 @@ export default function AuroraBackground({ theme = "aurora", motionEnabled = tru
   return (
     <div
       aria-hidden="true"
-      className="pointer-events-none fixed inset-0 -z-10 overflow-hidden bg-ink-950"
+      className={`pointer-events-none fixed inset-0 -z-10 overflow-hidden transition-colors duration-500 ${
+        colorMode === "light" ? "bg-[#f4f6fc]" : "bg-ink-950"
+      }`}
     >
       <div
         ref={orb1Ref}

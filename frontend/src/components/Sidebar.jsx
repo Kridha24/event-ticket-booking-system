@@ -75,6 +75,8 @@ export default function Sidebar({
   activeTab,
   onNavigate,
   activeBookingsCount,
+  colorMode = "dark",
+  onToggleColorMode,
   onSignIn,
   onSignUp,
   onLogout,
@@ -162,7 +164,19 @@ export default function Sidebar({
         </nav>
       </div>
 
-      <div className="border-t border-white/10 pt-4">
+      <div className="flex flex-col gap-3 border-t border-white/10 pt-4">
+        {onToggleColorMode && (
+          <button
+            type="button"
+            onClick={onToggleColorMode}
+            className="flex w-full items-center justify-between rounded-xl border border-white/15 bg-white/5 px-3 py-2 text-xs font-bold text-slate-200 transition hover:bg-white/10"
+          >
+            <span>{colorMode === "dark" ? "🌙 Dark Theme" : "☀️ Light Theme"}</span>
+            <span className="rounded-full bg-linear-to-r from-indigo-500 to-fuchsia-500 px-2 py-0.5 text-[10px] text-white">
+              Switch
+            </span>
+          </button>
+        )}
         {user ? (
           <div className="flex flex-col gap-3">
             <div className="flex items-center gap-2.5 rounded-2xl border border-white/10 bg-white/5 p-2.5">

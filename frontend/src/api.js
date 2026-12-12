@@ -44,6 +44,7 @@ export const api = {
   getAnalytics: () => request("/api/events/analytics"),
   getHealth: () => request("/health"),
   getAllBookings: () => request("/api/bookings"),
+  getUsers: () => request("/api/auth/users"),
   createEvent: (payload) =>
     request("/api/events", { method: "POST", body: JSON.stringify(payload) }),
   updateEvent: (id, payload) =>
