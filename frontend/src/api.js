@@ -13,6 +13,11 @@ async function request(path, options = {}) {
 
   const data = await res.json().catch(() => ({}));
   if (!res.ok) {
+    if (res.status === 401 && token) {
+      localStorage.removeItem("token");
+      window.dispatchEvent(new Event("auth-expired"));
+      throw new Error("Session expired. Please sign in again.");
+    }
     throw new Error(data.detail || "Request failed");
   }
   return data;
