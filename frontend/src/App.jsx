@@ -30,6 +30,9 @@ export default function App() {
   const [motionEnabled, setMotionEnabled] = useState(
     () => localStorage.getItem("stagepass_motion") !== "false"
   );
+  const [ticketLayout, setTicketLayout] = useState(
+    () => localStorage.getItem("stagepass_ticket_layout") || "horizontal"
+  );
 
   const [events, setEvents] = useState([]);
   const [bookings, setBookings] = useState([]);
@@ -55,6 +58,11 @@ export default function App() {
   const handleMotionChange = (nextMotion) => {
     setMotionEnabled(nextMotion);
     localStorage.setItem("stagepass_motion", String(nextMotion));
+  };
+
+  const handleTicketLayoutChange = (nextLayout) => {
+    setTicketLayout(nextLayout);
+    localStorage.setItem("stagepass_ticket_layout", nextLayout);
   };
 
   const showNotice = useCallback((type, text) => {
@@ -383,10 +391,38 @@ export default function App() {
 
               {activeTab === "tickets" && user && (
                 <section>
-                  <SectionHeader
-                    title="My Bookings"
-                    subtitle="View your scannable digital entry passes or cancel upcoming bookings."
-                  />
+                  <div className="mb-5 flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
+                    <SectionHeader
+                      className="mb-0"
+                      title="My Bookings"
+                      subtitle="View your scannable digital entry passes or cancel upcoming bookings."
+                    />
+                    <div
+                      className="flex flex-wrap items-center gap-1.5 rounded-2xl border border-white/10 bg-ink-850/80 p-1.5 backdrop-blur-md"
+                      role="group"
+                      aria-label="Ticket layout"
+                    >
+                      {[
+                        ["horizontal", "Horizontal"],
+                        ["vertical", "Vertical"],
+                        ["grid", "Grid"],
+                        ["wallet", "Wallet Stack"],
+                      ].map(([id, label]) => (
+                        <button
+                          key={id}
+                          type="button"
+                          onClick={() => handleTicketLayoutChange(id)}
+                          className={`rounded-xl px-3 py-1.5 text-xs font-bold transition ${
+                            ticketLayout === id
+                              ? "bg-linear-to-r from-indigo-500 to-fuchsia-500 text-white shadow-md"
+                              : "text-slate-300 hover:bg-white/5 hover:text-white"
+                          }`}
+                        >
+                          {label}
+                        </button>
+                      ))}
+                    </div>
+                  </div>
                   {bookings.length === 0 ? (
                     <EmptyState
                       title="No tickets booked yet"
@@ -395,12 +431,23 @@ export default function App() {
                       <Button onClick={() => setActiveTab("discover")}>Browse Events</Button>
                     </EmptyState>
                   ) : (
-                    <div className="flex flex-col gap-4">
+                    <div
+                      className={
+                        ticketLayout === "vertical"
+                          ? "grid grid-cols-1 gap-5 sm:grid-cols-2 lg:grid-cols-3"
+                          : ticketLayout === "grid"
+                            ? "grid grid-cols-1 gap-4 md:grid-cols-2"
+                            : ticketLayout === "wallet"
+                              ? "flex flex-col -space-y-4 pt-2"
+                              : "flex flex-col gap-4"
+                      }
+                    >
                       {bookings.map((b) => (
                         <BookingCard
                           key={b.id}
                           booking={b}
                           now={now}
+                          layout={ticketLayout}
                           onCancel={handleCancelBooking}
                           onViewPass={setSelectedPass}
                         />

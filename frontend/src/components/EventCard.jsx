@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { getEventBannerImage } from "../lib/eventArtwork";
 import { getEventStatus } from "../lib/events";
 import { formatEventDate, formatINR } from "../lib/format";
 import Button from "./ui/Button";
@@ -76,6 +77,7 @@ export default function EventCard({ event, user, now, onBook, onAddSeats, onEdit
   const clampQty = (value) => Math.min(maxQty, Math.max(1, Math.floor(Number(value) || 1)));
   const badgeTone = status.isSoldOut ? "sold" : status.isLow ? "low" : "ok";
   const banner = BANNER_GRADIENTS[event.category.toLowerCase()] ?? BANNER_GRADIENTS.concert;
+  const bannerImg = getEventBannerImage(event.category);
 
   const handleBook = async () => {
     setSubmitting(true);
@@ -95,18 +97,25 @@ export default function EventCard({ event, user, now, onBook, onAddSeats, onEdit
       data-testid={`event-card-${event.id}`}
       className="group animate-fade-up overflow-hidden rounded-[20px] border border-white/10 bg-ink-850/85 shadow-[0_12px_30px_rgb(0_0_0/0.4)] backdrop-blur-md transition-all duration-300 ease-out hover:z-10 hover:-translate-y-2.5 hover:scale-[1.035] hover:border-fuchsia-400/60 hover:shadow-[0_28px_56px_rgb(168_85_247/0.35)]"
     >
-      <div className="overflow-hidden">
+      <div className="relative h-36 overflow-hidden">
+        <img
+          src={bannerImg}
+          alt={`${event.category} stage`}
+          className="h-full w-full object-cover transition-transform duration-500 ease-out group-hover:scale-110"
+        />
         <div
-          className={`flex items-start justify-between bg-linear-to-br px-4.5 pt-6 pb-12 transition-transform duration-500 ease-out group-hover:scale-105 ${banner}`}
-        >
+          className={`absolute inset-0 bg-linear-to-br opacity-55 mix-blend-multiply ${banner}`}
+        />
+        <div className="absolute inset-x-0 bottom-0 h-14 bg-linear-to-t from-ink-850/95 to-transparent" />
+        <div className="absolute inset-x-4 top-3.5 flex items-center justify-between">
           <span className={PILL}>{event.category}</span>
           <span className={PILL}>{event.event_code}</span>
         </div>
       </div>
 
-      <div className="px-5 pt-4.5 pb-5">
-        <div className="mb-1.5 text-xs font-bold text-purple-400">{formatEventDate(event.date_time)}</div>
-        <h3 className="mb-1 text-lg font-bold text-white">{event.name}</h3>
+      <div className="px-5 pt-3.5 pb-5">
+        <div className="mb-1.5 text-xs font-bold text-purple-300">{formatEventDate(event.date_time)}</div>
+        <h3 className="font-display mb-1 text-lg font-extrabold tracking-tight text-white">{event.name}</h3>
         <p className="text-[13px] text-slate-400">{event.venue}</p>
 
         <div className="my-3.5 h-px bg-white/10" />

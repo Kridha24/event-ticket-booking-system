@@ -7,11 +7,11 @@ import { Panel, SectionHeader } from "./ui/Layout";
 const GITHUB_URL = "https://github.com/Kridha24/event-ticket-booking-system";
 
 const SECTIONS = [
-  { id: "appearance", label: "Appearance", tone: "from-fuchsia-500 to-pink-500" },
-  { id: "profile", label: "Profile", tone: "from-cyan-500 to-blue-500" },
-  { id: "docs", label: "Documentation", tone: "from-amber-500 to-orange-500" },
-  { id: "about", label: "About & GitHub", tone: "from-emerald-500 to-teal-500" },
-  { id: "feedback", label: "Feedback", tone: "from-violet-500 to-indigo-500" },
+  { id: "appearance", label: "Appearance", icon: "🎨", tone: "from-fuchsia-500 to-pink-500" },
+  { id: "profile", label: "Profile", icon: "👤", tone: "from-cyan-500 to-blue-500" },
+  { id: "docs", label: "Documentation", icon: "📘", tone: "from-amber-500 to-orange-500" },
+  { id: "about", label: "About & GitHub", icon: "🚀", tone: "from-emerald-500 to-teal-500" },
+  { id: "feedback", label: "Feedback", icon: "💬", tone: "from-violet-500 to-indigo-500" },
 ];
 
 const API_ROWS = [
@@ -85,31 +85,39 @@ export default function SettingsPage({
   };
 
   return (
-    <section className="mx-auto max-w-4xl text-left">
+    <section className="mx-auto max-w-5xl text-left">
       <SectionHeader
         title="Settings & Documentation"
         subtitle="Customize appearance, inspect your profile, explore system docs, and share feedback."
       />
 
-      <div className="mb-6 flex flex-wrap gap-2">
-        {SECTIONS.map((item) => {
-          const active = section === item.id;
-          return (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => setSection(item.id)}
-              className={`rounded-full border px-4 py-2 text-xs font-bold transition-all duration-200 ${
-                active
-                  ? `border-transparent bg-linear-to-r ${item.tone} text-white shadow-lg`
-                  : "border-white/10 bg-white/5 text-slate-300 hover:border-white/25 hover:text-white"
-              }`}
-            >
-              {item.label}
-            </button>
-          );
-        })}
-      </div>
+      <div className="flex flex-col gap-6 md:flex-row md:items-start">
+        {/* LEFT SETTINGS MENU */}
+        <aside className="flex shrink-0 flex-row gap-2 overflow-x-auto rounded-2xl border border-white/10 bg-ink-850/75 p-2.5 backdrop-blur-md md:w-56 md:flex-col">
+          {SECTIONS.map((item) => {
+            const active = section === item.id;
+            return (
+              <button
+                key={item.id}
+                type="button"
+                onClick={() => setSection(item.id)}
+                className={`flex items-center gap-2.5 rounded-xl px-3.5 py-2.5 text-left text-xs font-bold whitespace-nowrap transition-all duration-200 ${
+                  active
+                    ? `bg-linear-to-r ${item.tone} text-white shadow-lg`
+                    : "text-slate-300 hover:translate-x-0.5 hover:bg-white/5 hover:text-white"
+                }`}
+              >
+                <span aria-hidden="true" className="text-sm leading-none">
+                  {item.icon}
+                </span>
+                <span>{item.label}</span>
+              </button>
+            );
+          })}
+        </aside>
+
+        {/* RIGHT SETTINGS CONTENT */}
+        <div className="min-w-0 flex-1">
 
       {section === "appearance" && (
         <Panel className="flex flex-col gap-6 animate-fade-up">
@@ -386,6 +394,8 @@ cd frontend && npm test && npm run build`}
           )}
         </Panel>
       )}
+        </div>
+      </div>
     </section>
   );
 }
