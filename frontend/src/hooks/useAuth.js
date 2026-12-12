@@ -70,6 +70,9 @@ export function useAuth(showNotice, onLoginSuccess) {
   );
 
   const handleLogout = useCallback(() => {
+    if (localStorage.getItem(TOKEN_KEY)) {
+      api.logout?.().catch(() => {});
+    }
     localStorage.removeItem(TOKEN_KEY);
     setToken("");
     setAuthMode("login");

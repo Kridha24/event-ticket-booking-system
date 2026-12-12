@@ -39,6 +39,9 @@ export const api = {
     request("/api/auth/register", { method: "POST", body: JSON.stringify(payload) }),
   login: (payload) =>
     request("/api/auth/login", { method: "POST", body: JSON.stringify(payload) }),
+  me: () => request("/api/auth/me"),
+  refreshToken: () => request("/api/auth/refresh", { method: "POST" }),
+  logout: () => request("/api/auth/logout", { method: "POST" }),
   updateProfile: (payload) =>
     request("/api/auth/me", { method: "PUT", body: JSON.stringify(payload) }),
   getEvents: () => request("/api/events"),
