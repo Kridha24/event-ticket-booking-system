@@ -214,6 +214,7 @@ class EventSeatsResponse(BaseModel):
     category: str
     layout_type: str
     screen_label: str
+    seat_unit: str = "Seat"
     zones: list[SeatZoneSchema]
     booked_seats: list[str]
     held_seats: list[str]

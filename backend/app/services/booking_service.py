@@ -2,6 +2,7 @@ import hmac
 import math
 import re
 from datetime import datetime, timedelta, timezone
+from decimal import Decimal
 from fastapi import HTTPException, status
 from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
@@ -18,73 +19,124 @@ from app.security import compute_pass_hmac, format_signed_pass_token, parse_sign
 from app.telemetry import telemetry_store
 
 
-def _build_venue_layout(event: Event) -> tuple[str, str, list[SeatZoneSchema]]:
-    cat = (event.category or "").strip().lower()
-    if cat in {"dining", "cafes", "cafe", "restaurant", "restaurants"}:
-        layout_type = "dining"
-        screen_label = "PANORAMIC WINDOW & CHEF'S COUNTER"
-        default_per_row = 4
-    elif cat in {"concert", "sports"}:
-        layout_type = "stadium"
-        screen_label = "STADIUM PITCH & ARENA" if cat == "sports" else "MAIN STAGE & SOUND RIG"
-        default_per_row = 10
-    else:
-        layout_type = "cinema"
-        screen_label = (
-            "ALL EYES THIS WAY — IMAX SCREEN"
-            if cat == "cinema"
-            else "ALL EYES THIS WAY — MAIN STAGE"
+def _category_defaults(cat: str, base_price: float) -> tuple[str, str, str, int, list[tuple[str, float, float]]]:
+    if cat in {"dining", "cafes", "cafe", "restaurant", "restaurants", "workshops"}:
+        if cat in {"cafes", "cafe", "workshops"}:
+            return (
+                "dining",
+                "ARTISAN BREW BAR & ACOUSTIC LOUNGE",
+                "Spot",
+                4,
+                [("Lounge Sofa Pod", 699.0, 0.30), ("Brew Bar Counter", 499.0, 0.35), ("Cafe Table", 299.0, 0.35)],
+            )
+        return (
+            "dining",
+            "PANORAMIC WINDOW & CHEF'S COUNTER",
+            "Table",
+            4,
+            [("Private Cabana", 1999.0, 0.25), ("Window Table", 999.0, 0.35), ("Main Dining Table", 599.0, 0.40)],
         )
-        default_per_row = 8
+    if cat == "sports":
+        return (
+            "stadium",
+            "STADIUM PITCH & ARENA",
+            "Seat",
+            10,
+            [("Hospitality Box", 3500.0, 0.20), ("Pavilion Stand", 1499.0, 0.35), ("East Stand", 599.0, 0.45)],
+        )
+    if cat in {"concert", "concerts", "festival", "festivals"}:
+        return (
+            "stadium",
+            "MAIN STAGE & SOUND RIG",
+            "Pass",
+            10,
+            [("VIP Front-Row Pit", 2999.0, 0.20), ("Gold Arena", 1499.0, 0.35), ("General Lawn", 699.0, 0.45)],
+        )
+    if cat == "cinema":
+        return (
+            "cinema",
+            "ALL EYES THIS WAY — IMAX SCREEN",
+            "Seat",
+            8,
+            [("Recliner VIP", 650.0, 0.25), ("Prime Circle", 380.0, 0.35), ("Classic", 220.0, 0.40)],
+        )
+    if cat in {"comedy", "theatre"}:
+        return (
+            "cinema",
+            "ALL EYES THIS WAY — MAIN STAGE",
+            "Seat",
+            8,
+            [("Front Row Lounge", 1299.0, 0.25), ("Orchestra Center", 799.0, 0.40), ("Balcony", 499.0, 0.35)],
+        )
+    return (
+        "cinema",
+        "ALL EYES THIS WAY — MAIN STAGE",
+        "Pass",
+        8,
+        [("VIP Access", round(base_price * 1.5, 2), 0.30), ("Standard", float(base_price), 0.70)],
+    )
+
+
+def _unique_prefix(name: str, used: set[str]) -> str:
+    raw = re.sub(r"[^A-Z0-9]+", "", name.upper())[:8] or "TIER"
+    prefix = raw
+    suffix = 1
+    while prefix in used:
+        prefix = f"{raw[:6]}{suffix}"
+        suffix += 1
+    used.add(prefix)
+    return prefix
+
+
+def _build_venue_layout(event: Event) -> tuple[str, str, str, list[SeatZoneSchema]]:
+    cat = (event.category or "").strip().lower()
+    layout_type, screen_label, seat_unit, default_per_row, default_sections = _category_defaults(
+        cat, float(event.ticket_price)
+    )
 
     tiers = list(event.tiers or [])
-    if not tiers:
-        total = max(1, int(event.seats_available or 24))
-        per_row = min(default_per_row, total)
-        num_rows = max(1, min(6, math.ceil(total / per_row)))
-        rows = [chr(65 + i) for i in range(num_rows)]
-        return (
-            layout_type,
-            screen_label,
-            [
-                SeatZoneSchema(
-                    tier_name="Standard",
-                    price=float(event.ticket_price),
-                    seats_total=total,
-                    seats_available=int(event.seats_available),
-                    rows=rows,
-                    seats_per_row=per_row,
-                    seat_prefix="STD",
-                )
-            ],
-        )
-
     zones: list[SeatZoneSchema] = []
     used_prefixes: set[str] = set()
+
+    if not tiers:
+        total_avail = max(1, int(event.seats_available or 24))
+        remaining = total_avail
+        for idx, (sec_name, sec_price, ratio) in enumerate(default_sections):
+            is_last = idx == len(default_sections) - 1
+            sec_seats = max(1, remaining if is_last else round(total_avail * ratio))
+            if not is_last:
+                remaining = max(1, remaining - sec_seats)
+            per_row = min(default_per_row, sec_seats)
+            num_rows = max(1, min(4, math.ceil(sec_seats / per_row)))
+            zones.append(
+                SeatZoneSchema(
+                    tier_name=sec_name,
+                    price=float(sec_price),
+                    seats_total=sec_seats,
+                    seats_available=sec_seats,
+                    rows=[chr(65 + i) for i in range(num_rows)],
+                    seats_per_row=per_row,
+                    seat_prefix=_unique_prefix(sec_name, used_prefixes),
+                )
+            )
+        return layout_type, screen_label, seat_unit, zones
+
     for t in tiers:
-        raw_prefix = re.sub(r"[^A-Z0-9]+", "", t.name.upper())[:8] or "TIER"
-        prefix = raw_prefix
-        suffix = 1
-        while prefix in used_prefixes:
-            prefix = f"{raw_prefix[:6]}{suffix}"
-            suffix += 1
-        used_prefixes.add(prefix)
         total = max(1, int(t.seats_total))
         per_row = min(default_per_row, total)
         num_rows = max(1, min(5, math.ceil(total / per_row)))
-        rows = [chr(65 + i) for i in range(num_rows)]
         zones.append(
             SeatZoneSchema(
                 tier_name=t.name,
                 price=float(t.price),
                 seats_total=total,
                 seats_available=int(t.seats_available),
-                rows=rows,
+                rows=[chr(65 + i) for i in range(num_rows)],
                 seats_per_row=per_row,
-                seat_prefix=prefix,
+                seat_prefix=_unique_prefix(t.name, used_prefixes),
             )
         )
-    return layout_type, screen_label, zones
+    return layout_type, screen_label, seat_unit, zones
 
 
 def _valid_labels_for_zones(
@@ -150,7 +202,7 @@ def _validate_and_normalize_seats(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Selected seat count must match ticket quantity",
         )
-    _, _, zones = _build_venue_layout(event)
+    _, _, _, zones = _build_venue_layout(event)
     valid = _valid_labels_for_zones(zones, tier_name=tier_name)
     if not all(lbl in valid for lbl in normalized):
         raise HTTPException(
@@ -171,13 +223,14 @@ def get_event_seats_layout(db: Session, event_id: int) -> EventSeatsResponse:
     event = db.query(Event).filter(Event.id == event_id).first()
     if not event:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
-    layout_type, screen_label, zones = _build_venue_layout(event)
+    layout_type, screen_label, seat_unit, zones = _build_venue_layout(event)
     booked, held = _get_taken_seat_labels(db, event.id)
     return EventSeatsResponse(
         event_id=event.id,
         category=event.category,
         layout_type=layout_type,
         screen_label=screen_label,
+        seat_unit=seat_unit,
         zones=zones,
         booked_seats=sorted(booked),
         held_seats=sorted(held - booked),
@@ -332,6 +385,15 @@ def create_booking(
             detail="Not enough seats available",
         )
 
+    normalized_seats = _validate_and_normalize_seats(
+        db,
+        event,
+        payload.seat_labels,
+        payload.tickets,
+        exclude_user_id=current_user.id,
+        tier_name=payload.tier_name.strip() if payload.tier_name and payload.tier_name.strip() else None,
+    )
+
     unit_price = float(event.ticket_price)
     selected_tier_name: str | None = None
     event_tiers = (
@@ -340,30 +402,55 @@ def create_booking(
         .with_for_update()
         .all()
     )
-    if event_tiers:
-        if payload.tier_name and payload.tier_name.strip():
-            target = payload.tier_name.strip().lower()
-            tier = next((t for t in event_tiers if t.name.lower() == target), None)
-            if not tier:
+
+    if normalized_seats:
+        _, _, _, zones = _build_venue_layout(event)
+        label_zone = {
+            f"{z.seat_prefix}-{r}{c}": z
+            for z in zones
+            for r in z.rows
+            for c in range(1, z.seats_per_row + 1)
+        }
+        gross_decimal = sum((Decimal(str(label_zone[lbl].price)) for lbl in normalized_seats), Decimal("0"))
+        gross_total = float(gross_decimal)
+        chosen_tiers = [label_zone[lbl].tier_name for lbl in normalized_seats]
+        if len(set(chosen_tiers)) == 1:
+            selected_tier_name = chosen_tiers[0]
+        if event_tiers:
+            tier_map = {t.name: t for t in event_tiers}
+            for t_name in set(chosen_tiers):
+                count = chosen_tiers.count(t_name)
+                if t_name in tier_map:
+                    if tier_map[t_name].seats_available < count:
+                        raise HTTPException(
+                            status_code=status.HTTP_400_BAD_REQUEST,
+                            detail=f"Not enough seats available in {t_name} tier",
+                        )
+                    tier_map[t_name].seats_available -= count
+    else:
+        if event_tiers:
+            if payload.tier_name and payload.tier_name.strip():
+                target = payload.tier_name.strip().lower()
+                tier = next((t for t in event_tiers if t.name.lower() == target), None)
+                if not tier:
+                    raise HTTPException(
+                        status_code=status.HTTP_400_BAD_REQUEST,
+                        detail=f"Tier '{payload.tier_name}' not found for this event",
+                    )
+            else:
+                tier = next(
+                    (t for t in event_tiers if t.seats_available >= payload.tickets),
+                    event_tiers[0],
+                )
+            if tier.seats_available < payload.tickets:
                 raise HTTPException(
                     status_code=status.HTTP_400_BAD_REQUEST,
-                    detail=f"Tier '{payload.tier_name}' not found for this event",
+                    detail=f"Not enough seats available in {tier.name} tier",
                 )
-        else:
-            tier = next(
-                (t for t in event_tiers if t.seats_available >= payload.tickets),
-                event_tiers[0],
-            )
-        if tier.seats_available < payload.tickets:
-            raise HTTPException(
-                status_code=status.HTTP_400_BAD_REQUEST,
-                detail=f"Not enough seats available in {tier.name} tier",
-            )
-        tier.seats_available -= payload.tickets
-        unit_price = float(tier.price)
-        selected_tier_name = tier.name
-
-    gross_total = unit_price * payload.tickets
+            tier.seats_available -= payload.tickets
+            unit_price = float(tier.price)
+            selected_tier_name = tier.name
+        gross_total = float(Decimal(str(unit_price)) * payload.tickets)
     applied_code: str | None = None
 
     if payload.promo_code and payload.promo_code.strip():
@@ -410,14 +497,6 @@ def create_booking(
         promo.used_count += 1
         applied_code = promo.code
 
-    normalized_seats = _validate_and_normalize_seats(
-        db,
-        event,
-        payload.seat_labels,
-        payload.tickets,
-        exclude_user_id=current_user.id,
-        tier_name=selected_tier_name,
-    )
     event.seats_available -= payload.tickets
     # Consume any active seat hold held by this user
     db.query(SeatHold).filter(
