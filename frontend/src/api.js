@@ -61,6 +61,13 @@ export const api = {
       headers: { "Idempotency-Key": crypto.randomUUID() },
       body: JSON.stringify(rest),
     }),
+  createHold: (eventId, payload) =>
+    request(`/api/events/${eventId}/hold`, {
+      method: "POST",
+      body: JSON.stringify(payload),
+    }),
+  releaseHold: (eventId) =>
+    request(`/api/events/${eventId}/hold`, { method: "DELETE" }),
   getMyBookings: () => request("/api/bookings/me"),
   cancelBooking: (id) => request(`/api/bookings/${id}/cancel`, { method: "POST" }),
   verifyPass: (token) =>

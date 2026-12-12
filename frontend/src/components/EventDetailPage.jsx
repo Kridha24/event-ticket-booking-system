@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from "../api";
 import { getEventBannerImage } from "../lib/eventArtwork";
 import { getEventStatus } from "../lib/events";
 import { formatEventDate, formatINR } from "../lib/format";
@@ -32,10 +33,49 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
   const [qty, setQty] = useState(1);
   const [promo, setPromo] = useState("");
   const [submitting, setSubmitting] = useState(false);
+  const [holdSecondsLeft, setHoldSecondsLeft] = useState(null);
 
   const unitPrice = activeTier ? activeTier.price : event.ticket_price;
   const availableForSelection = activeTier ? activeTier.seats_available : event.seats_available;
   const canBookSelection = !status.isStarted && availableForSelection > 0;
+
+  useEffect(() => {
+    if (!canBookSelection || !user) return undefined;
+    let cancelled = false;
+    api
+      .createHold(event.id, {
+        tickets: qty,
+        ...(activeTier ? { tier_name: activeTier.name } : {}),
+      })
+      .then((res) => {
+        if (cancelled || !res?.expires_at) return;
+        const secs = Math.max(0, Math.floor((new Date(res.expires_at) - Date.now()) / 1000));
+        setHoldSecondsLeft(secs);
+      })
+      .catch(() => {
+        // Ignore in offline/mocked unit-test environments
+      });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [event.id, qty, activeTier?.name, canBookSelection, user]);
+
+  useEffect(() => {
+    if (holdSecondsLeft === null || holdSecondsLeft <= 0) return undefined;
+    const timer = setInterval(() => {
+      setHoldSecondsLeft((s) => (s !== null && s > 0 ? s - 1 : 0));
+    }, 1000);
+    return () => clearInterval(timer);
+  }, [holdSecondsLeft]);
+
+  useEffect(() => {
+    return () => {
+      if (user) {
+        api.releaseHold(event.id).catch(() => {});
+      }
+    };
+  }, [event.id, user]);
   const maxQty = Math.max(1, availableForSelection);
   const clampQty = (v) => Math.min(maxQty, Math.max(1, Math.floor(Number(v) || 1)));
   const bannerImg = getEventBannerImage(event.category);
@@ -225,7 +265,24 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
 
         {/* Right: Order Summary & Confirm */}
         <Panel className="h-fit lg:sticky lg:top-6">
-          <h2 className="font-display mb-4 text-xl font-extrabold text-white">Order Summary</h2>
+          <div className="mb-4 flex items-center justify-between gap-2">
+            <h2 className="font-display text-xl font-extrabold text-white">Order Summary</h2>
+            {holdSecondsLeft !== null && canBookSelection && (
+              <span
+                className={`rounded-full px-2.5 py-1 text-[11px] font-bold tabular-nums ${
+                  holdSecondsLeft > 0
+                    ? "border border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
+                    : "border border-amber-400/40 bg-amber-500/15 text-amber-300"
+                }`}
+              >
+                {holdSecondsLeft > 0
+                  ? `Reserved ${String(Math.floor(holdSecondsLeft / 60)).padStart(2, "0")}:${String(
+                      holdSecondsLeft % 60
+                    ).padStart(2, "0")}`
+                  : "Hold expired"}
+              </span>
+            )}
+          </div>
 
           <div className="mb-4 flex items-center justify-between rounded-2xl border border-white/10 bg-white/5 p-3.5">
             <div>

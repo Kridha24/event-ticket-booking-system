@@ -1,10 +1,11 @@
 import hmac
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from fastapi import HTTPException, status
+from sqlalchemy import func
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
-from app.models import Booking, Event, EventTier, PromoCode, User
-from app.schemas import BookingCreate, VerifyPassResponse
+from app.models import Booking, Event, EventTier, PromoCode, SeatHold, User
+from app.schemas import BookingCreate, SeatHoldRequest, VerifyPassResponse
 from app.security import compute_pass_hmac, format_signed_pass_token, parse_signed_pass_token
 
 
@@ -18,6 +19,96 @@ def _ensure_future_event(event: Event) -> None:
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Event has already started or passed",
         )
+
+
+def _active_held_seats(
+    db: Session,
+    event_id: int,
+    exclude_user_id: int | None = None,
+    tier_name: str | None = None,
+) -> int:
+    now = datetime.now(timezone.utc)
+    q = db.query(func.coalesce(func.sum(SeatHold.quantity), 0)).filter(
+        SeatHold.event_id == event_id,
+        SeatHold.released.is_(False),
+        SeatHold.expires_at > now,
+    )
+    if exclude_user_id is not None:
+        q = q.filter(SeatHold.user_id != exclude_user_id)
+    if tier_name is not None:
+        q = q.filter(SeatHold.tier_name == tier_name)
+    return int(q.scalar() or 0)
+
+
+def create_or_refresh_seat_hold(
+    db: Session,
+    current_user: User,
+    event_id: int,
+    payload: SeatHoldRequest,
+) -> SeatHold:
+    event = db.query(Event).filter(Event.id == event_id).with_for_update().first()
+    if not event:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Event not found")
+    _ensure_future_event(event)
+
+    other_held = _active_held_seats(db, event.id, exclude_user_id=current_user.id)
+    if event.seats_available - other_held < payload.tickets:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Not enough unheld seats available",
+        )
+
+    resolved_tier: str | None = None
+    if payload.tier_name and payload.tier_name.strip():
+        tier = (
+            db.query(EventTier)
+            .filter(EventTier.event_id == event.id, EventTier.name == payload.tier_name.strip())
+            .with_for_update()
+            .first()
+        )
+        if not tier:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Tier '{payload.tier_name}' not found",
+            )
+        tier_other_held = _active_held_seats(
+            db, event.id, exclude_user_id=current_user.id, tier_name=tier.name
+        )
+        if tier.seats_available - tier_other_held < payload.tickets:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Not enough unheld seats in {tier.name} tier",
+            )
+        resolved_tier = tier.name
+
+    # Release any prior active hold for this user on this event before creating a fresh 5-min lock
+    db.query(SeatHold).filter(
+        SeatHold.event_id == event.id,
+        SeatHold.user_id == current_user.id,
+        SeatHold.released.is_(False),
+    ).update({"released": True})
+
+    hold = SeatHold(
+        event_id=event.id,
+        user_id=current_user.id,
+        tier_name=resolved_tier,
+        quantity=payload.tickets,
+        expires_at=datetime.now(timezone.utc) + timedelta(minutes=5),
+        released=False,
+    )
+    db.add(hold)
+    db.commit()
+    db.refresh(hold)
+    return hold
+
+
+def release_seat_hold(db: Session, current_user: User, event_id: int) -> None:
+    db.query(SeatHold).filter(
+        SeatHold.event_id == event_id,
+        SeatHold.user_id == current_user.id,
+        SeatHold.released.is_(False),
+    ).update({"released": True})
+    db.commit()
 
 
 def create_booking(
@@ -45,7 +136,8 @@ def create_booking(
 
     _ensure_future_event(event)
 
-    if event.seats_available < payload.tickets:
+    other_held = _active_held_seats(db, event.id, exclude_user_id=current_user.id)
+    if event.seats_available - other_held < payload.tickets:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Not enough seats available",
@@ -114,6 +206,12 @@ def create_booking(
         applied_code = promo.code
 
     event.seats_available -= payload.tickets
+    # Consume any active seat hold held by this user
+    db.query(SeatHold).filter(
+        SeatHold.event_id == event.id,
+        SeatHold.user_id == current_user.id,
+        SeatHold.released.is_(False),
+    ).update({"released": True})
     booking = Booking(
         user_id=current_user.id,
         event_id=event.id,

@@ -172,3 +172,20 @@ class VerifyPassResponse(BaseModel):
     event_name: str | None = None
     tickets: int | None = None
     checked_in_at: datetime | None = None
+
+
+class SeatHoldRequest(BaseModel):
+    tickets: StrictInt = Field(..., gt=0)
+    tier_name: str | None = None
+
+
+class SeatHoldResponse(BaseModel):
+    id: int
+    event_id: int
+    user_id: int
+    tier_name: str | None = None
+    quantity: int
+    expires_at: datetime
+    released: bool
+
+    model_config = ConfigDict(from_attributes=True)

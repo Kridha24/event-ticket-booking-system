@@ -3,7 +3,17 @@ from fastapi import APIRouter, Depends, Header, Query, status
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import User
-from app.schemas import AddSeatsRequest, BookingCreate, BookingResponse, EventBookRequest, EventCreate, EventResponse, EventUpdate
+from app.schemas import (
+    AddSeatsRequest,
+    BookingCreate,
+    BookingResponse,
+    EventBookRequest,
+    EventCreate,
+    EventResponse,
+    EventUpdate,
+    SeatHoldRequest,
+    SeatHoldResponse,
+)
 from app.security import get_current_user, require_admin
 from app.services import booking_service, event_service
 
@@ -51,6 +61,26 @@ def search_events(
 @router.get("/analytics")
 def events_analytics(db: Session = Depends(get_db), _: User = Depends(require_admin)):
     return event_service.get_events_analytics(db)
+
+
+@router.post("/{event_id}/hold", response_model=SeatHoldResponse, status_code=status.HTTP_201_CREATED)
+def hold_event_seats(
+    event_id: int,
+    payload: SeatHoldRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    return booking_service.create_or_refresh_seat_hold(db, current_user, event_id, payload)
+
+
+@router.delete("/{event_id}/hold", status_code=status.HTTP_204_NO_CONTENT)
+def release_event_hold(
+    event_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    booking_service.release_seat_hold(db, current_user, event_id)
+    return None
 
 
 @router.post("/{event_id}/book", response_model=BookingResponse, status_code=status.HTTP_201_CREATED)

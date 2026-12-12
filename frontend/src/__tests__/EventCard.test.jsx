@@ -1,5 +1,6 @@
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import { api } from "../api";
 import EventCard from "../components/EventCard";
 import EventDetailPage from "../components/EventDetailPage";
 
@@ -80,6 +81,10 @@ describe("EventCard & EventDetailPage", () => {
   });
 
   it("renders user details, applies WELCOME20 offer, and books >6 tickets on EventDetailPage", async () => {
+    vi.spyOn(api, "createHold").mockResolvedValue({
+      expires_at: new Date(Date.now() + 300_000).toISOString(),
+    });
+    vi.spyOn(api, "releaseHold").mockResolvedValue(null);
     const onBook = vi.fn().mockResolvedValue(true);
     render(
       <EventDetailPage

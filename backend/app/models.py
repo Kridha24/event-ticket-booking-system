@@ -55,6 +55,22 @@ class EventTier(Base):
     event = relationship("Event", back_populates="tiers")
 
 
+class SeatHold(Base):
+    __tablename__ = "seat_holds"
+
+    id = Column(Integer, primary_key=True, index=True)
+    event_id = Column(
+        Integer, ForeignKey("events.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    user_id = Column(
+        Integer, ForeignKey("users.id", ondelete="CASCADE"), nullable=False, index=True
+    )
+    tier_name = Column(String, nullable=True)
+    quantity = Column(Integer, nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=False, index=True)
+    released = Column(Boolean, default=False, nullable=False)
+
+
 class PromoCode(Base):
     __tablename__ = "promo_codes"
 
