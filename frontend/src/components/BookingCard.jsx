@@ -72,6 +72,11 @@ function BookingCard({
           <div>
             <div className="mb-1.5 flex items-center justify-between gap-2">
               <span className="text-[11px] font-bold text-slate-400">BOOKING #{booking.id}</span>
+              {booking.checked_in_at && (
+                <span className="rounded-full bg-cyan-500/20 px-2.5 py-0.5 text-[11px] font-bold text-cyan-300">
+                  Checked In ✓
+                </span>
+              )}
               {!bannerImg && (
                 <span className={`rounded-full px-2.5 py-0.5 text-[11px] font-bold uppercase ${STATUS_TONE[booking.status] ?? ""}`}>
                   {booking.status}
@@ -135,6 +140,11 @@ function BookingCard({
             >
               {booking.status}
             </span>
+            {booking.checked_in_at && (
+              <span className="rounded-full bg-cyan-500/20 px-2.5 py-0.5 text-[11px] font-bold text-cyan-300">
+                Checked In ✓
+              </span>
+            )}
           </div>
           <h3 className="font-display text-lg font-extrabold text-white">
             {event?.name ?? `Event #${booking.event_id}`}

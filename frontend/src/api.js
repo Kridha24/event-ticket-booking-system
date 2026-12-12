@@ -101,9 +101,12 @@ export const api = {
     request(`/api/events/${eventId}/waitlist`, { method: "DELETE" }),
   getMyWaitlist: () => request("/api/waitlist/me"),
   getMyBookings: () => request("/api/bookings/me"),
+  getBookingPass: (id) => request(`/api/bookings/${id}/pass`),
   cancelBooking: (id) => request(`/api/bookings/${id}/cancel`, { method: "POST" }),
   verifyPass: (token) =>
     request("/api/bookings/verify-pass", { method: "POST", body: JSON.stringify({ token }) }),
+  verifyTicket: (token) =>
+    request("/api/tickets/verify", { method: "POST", body: JSON.stringify({ token }) }),
   getPromos: () => request("/api/promos"),
   getActivePromos: () => request("/api/promos/active"),
   createPromo: (payload) => request("/api/promos", { method: "POST", body: JSON.stringify(payload) }),

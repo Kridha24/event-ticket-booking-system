@@ -44,7 +44,8 @@ export default function AdminDashboard({
     if (!scanToken.trim()) return;
     setScanning(true);
     try {
-      const res = await api.verifyPass(scanToken.trim());
+      const verifyFn = api.verifyTicket ?? api.verifyPass;
+      const res = await verifyFn(scanToken.trim());
       setScanResult(res);
       if (res.status === "VALID_CHECKED_IN") {
         onRefresh?.();
@@ -205,7 +206,7 @@ export default function AdminDashboard({
         <form onSubmit={handleVerifyPass} className="flex flex-col gap-2.5 sm:flex-row">
           <input
             type="text"
-            placeholder="Paste signed pass token (SP-<id>-<hmac>)"
+            placeholder="Paste RS256 ticket token or SP-<id>-<hmac>"
             aria-label="Pass token"
             value={scanToken}
             onChange={(e) => setScanToken(e.target.value)}

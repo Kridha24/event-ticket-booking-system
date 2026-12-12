@@ -95,6 +95,37 @@ def decode_token_payload(token: str) -> dict:
         raise HTTPException(status_code=status.HTTP_401_UNAUTHORIZED, detail="Invalid token") from exc
 
 
+def create_ticket_token(
+    booking_id: int,
+    event_id: int,
+    user_id: int,
+    holder_email: str,
+    seat_labels: list[str] | None = None,
+) -> str:
+    payload = {
+        "type": "eticket",
+        "booking_id": booking_id,
+        "event_id": event_id,
+        "user_id": user_id,
+        "sub": holder_email,
+        "seat_labels": list(seat_labels or []),
+        "jti": str(uuid.uuid4()),
+        "iat": int(datetime.now(timezone.utc).timestamp()),
+        "exp": datetime.now(timezone.utc) + timedelta(days=365),
+    }
+    return jwt.encode(payload, RSA_PRIVATE_KEY_PEM, algorithm=ALGORITHM)
+
+
+def decode_ticket_token(token: str) -> dict | None:
+    try:
+        payload = jwt.decode(token, RSA_PUBLIC_KEY_PEM, algorithms=[ALGORITHM])
+        if payload.get("type") != "eticket":
+            return None
+        return payload
+    except JWTError:
+        return None
+
+
 def get_current_user(
     credentials: HTTPAuthorizationCredentials | None = Depends(bearer_scheme),
     db: Session = Depends(get_db),

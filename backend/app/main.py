@@ -81,6 +81,7 @@ app.add_middleware(
 app.include_router(auth.router)
 app.include_router(events.router)
 app.include_router(bookings.router)
+app.include_router(bookings.tickets_router)
 app.include_router(promos.router)
 app.include_router(waitlist.router)
 

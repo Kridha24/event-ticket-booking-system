@@ -173,6 +173,18 @@ class VerifyPassRequest(BaseModel):
     token: str = Field(..., min_length=3)
 
 
+class ETicketPassResponse(BaseModel):
+    booking_id: int
+    event_id: int
+    event_name: str | None = None
+    venue: str | None = None
+    holder_email: str | None = None
+    seat_labels: list[str] = Field(default_factory=list)
+    status: str
+    checked_in_at: datetime | None = None
+    ticket_token: str
+
+
 class VerifyPassResponse(BaseModel):
     status: str  # VALID_CHECKED_IN | ALREADY_CHECKED_IN | CANCELLED | INVALID
     message: str

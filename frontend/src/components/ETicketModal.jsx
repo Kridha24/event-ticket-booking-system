@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { api } from "../api";
 import { getCategoryMeta } from "../lib/categories";
 import { formatEventDate, formatINR, gateToken } from "../lib/format";
 import TicketQrSvg from "./TicketQrSvg";
@@ -21,9 +22,23 @@ function Detail({ label, children }) {
  */
 export default function ETicketModal({ booking, holder, onClose }) {
   const [flipped, setFlipped] = useState(false);
-  const token = gateToken(booking);
+  const [signedToken, setSignedToken] = useState("");
+  const token = signedToken || gateToken(booking);
   const { event } = booking;
   const catMeta = getCategoryMeta(event?.category);
+
+  useEffect(() => {
+    let cancelled = false;
+    api
+      .getBookingPass?.(booking.id)
+      ?.then((data) => {
+        if (!cancelled && data?.ticket_token) setSignedToken(data.ticket_token);
+      })
+      ?.catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [booking.id]);
 
   return (
     <Modal title="StagePass E-Ticket" onClose={onClose}>

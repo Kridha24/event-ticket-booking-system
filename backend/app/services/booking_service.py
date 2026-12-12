@@ -10,12 +10,19 @@ from sqlalchemy.orm import Session
 from app.models import Booking, Event, EventTier, PromoCode, SeatHold, User, WaitlistEntry
 from app.schemas import (
     BookingCreate,
+    ETicketPassResponse,
     EventSeatsResponse,
     SeatHoldRequest,
     SeatZoneSchema,
     VerifyPassResponse,
 )
-from app.security import compute_pass_hmac, format_signed_pass_token, parse_signed_pass_token
+from app.security import (
+    compute_pass_hmac,
+    create_ticket_token,
+    decode_ticket_token,
+    format_signed_pass_token,
+    parse_signed_pass_token,
+)
 from app.telemetry import telemetry_store
 
 
@@ -732,6 +739,95 @@ def verify_and_checkin_pass(
     return VerifyPassResponse(
         status="VALID_CHECKED_IN",
         message="Valid pass! Attendee checked in successfully.",
+        booking_id=booking.id,
+        attendee_name=attendee.name if attendee else None,
+        attendee_email=attendee.email if attendee else None,
+        event_name=event.name if event else None,
+        tickets=booking.tickets,
+        seat_labels=list(booking.seat_labels or []),
+        checked_in_at=booking.checked_in_at,
+    )
+
+
+def get_booking_pass(db: Session, current_user: User, booking_id: int) -> ETicketPassResponse:
+    booking = db.query(Booking).filter(Booking.id == booking_id).first()
+    if not booking:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found")
+    if booking.user_id != current_user.id and current_user.role != "admin":
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail="Not authorized")
+
+    holder = db.query(User).filter(User.id == booking.user_id).first()
+    event = db.query(Event).filter(Event.id == booking.event_id).first()
+    holder_email = holder.email if holder else current_user.email
+    seat_labels = list(booking.seat_labels or [])
+    ticket_token = create_ticket_token(
+        booking_id=booking.id,
+        event_id=booking.event_id,
+        user_id=booking.user_id,
+        holder_email=holder_email,
+        seat_labels=seat_labels,
+    )
+    return ETicketPassResponse(
+        booking_id=booking.id,
+        event_id=booking.event_id,
+        event_name=event.name if event else None,
+        venue=event.venue if event else None,
+        holder_email=holder_email,
+        seat_labels=seat_labels,
+        status=booking.status,
+        checked_in_at=booking.checked_in_at,
+        ticket_token=ticket_token,
+    )
+
+
+def verify_and_checkin_rs256_ticket(
+    db: Session,
+    staff_user: User,
+    raw_token: str,
+) -> VerifyPassResponse:
+    clean = raw_token.strip()
+    if clean.upper().startswith("SP-"):
+        res = verify_and_checkin_pass(db, staff_user, clean)
+        if res.status == "ALREADY_CHECKED_IN":
+            raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail=res.message)
+        if res.status in {"INVALID", "CANCELLED"}:
+            raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=res.message)
+        return res
+
+    payload = decode_ticket_token(clean)
+    if not payload or not payload.get("booking_id"):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Invalid or tampered RS256 ticket token")
+
+    booking = (
+        db.query(Booking)
+        .filter(Booking.id == int(payload["booking_id"]))
+        .with_for_update()
+        .first()
+    )
+    if not booking or booking.event_id != int(payload.get("event_id", -1)):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Ticket does not match booking record")
+
+    if booking.status == "cancelled":
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Booking was cancelled")
+
+    if booking.checked_in_at is not None:
+        raise HTTPException(status_code=status.HTTP_409_CONFLICT, detail="Ticket already checked in")
+
+    booking.checked_in_at = datetime.now(timezone.utc)
+    booking.checked_in_by = staff_user.id
+    db.commit()
+    db.refresh(booking)
+
+    attendee = db.query(User).filter(User.id == booking.user_id).first()
+    event = db.query(Event).filter(Event.id == booking.event_id).first()
+    telemetry_store.record(
+        "GATE_CHECKIN",
+        f"RS256 check-in for booking #{booking.id}",
+        counter="checkins_completed",
+    )
+    return VerifyPassResponse(
+        status="VALID_CHECKED_IN",
+        message="Valid RS256 pass! Attendee checked in successfully.",
         booking_id=booking.id,
         attendee_name=attendee.name if attendee else None,
         attendee_email=attendee.email if attendee else None,

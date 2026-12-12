@@ -96,7 +96,7 @@ describe("Milestone 3 QR E-Ticket & Check-In Verifier UX", () => {
       />
     );
 
-    const input = screen.getByLabelText("Gate pass token");
+    const input = screen.getByLabelText("Pass token");
     fireEvent.change(input, { target: { value: "rs256.jwt.token" } });
     fireEvent.click(screen.getByRole("button", { name: "Verify & Check In" }));
 
