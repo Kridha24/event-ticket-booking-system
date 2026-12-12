@@ -195,6 +195,22 @@ def create_booking(
                 status_code=status.HTTP_400_BAD_REQUEST,
                 detail="Promo code is inactive",
             )
+        if promo.expires_at:
+            exp = (
+                promo.expires_at
+                if promo.expires_at.tzinfo
+                else promo.expires_at.replace(tzinfo=timezone.utc)
+            )
+            if exp <= datetime.now(timezone.utc):
+                raise HTTPException(
+                    status_code=status.HTTP_400_BAD_REQUEST,
+                    detail="Promo code has expired",
+                )
+        if payload.tickets < promo.min_tickets:
+            raise HTTPException(
+                status_code=status.HTTP_400_BAD_REQUEST,
+                detail=f"Promo code requires at least {promo.min_tickets} ticket(s)",
+            )
         if promo.used_count >= promo.max_uses:
             raise HTTPException(
                 status_code=status.HTTP_400_BAD_REQUEST,

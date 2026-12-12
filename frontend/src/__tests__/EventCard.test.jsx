@@ -81,6 +81,9 @@ describe("EventCard & EventDetailPage", () => {
   });
 
   it("renders user details, applies WELCOME20 offer, and books >6 tickets on EventDetailPage", async () => {
+    vi.spyOn(api, "getActivePromos").mockResolvedValue([
+      { code: "WELCOME20", discount_pct: 20, min_tickets: 1 },
+    ]);
     vi.spyOn(api, "createHold").mockResolvedValue({
       expires_at: new Date(Date.now() + 300_000).toISOString(),
     });

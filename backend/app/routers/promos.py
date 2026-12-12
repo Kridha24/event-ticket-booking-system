@@ -1,11 +1,34 @@
+from datetime import datetime, timezone
 from fastapi import APIRouter, Depends, HTTPException, status
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import PromoCode, User
 from app.schemas import PromoCreate, PromoResponse, PromoToggleRequest
-from app.security import require_admin
+from app.security import get_current_user, require_admin
 
 router = APIRouter(prefix="/api/promos", tags=["Promos"])
+
+
+@router.get("/active", response_model=list[PromoResponse])
+def list_active_promos(
+    db: Session = Depends(get_db),
+    _: User = Depends(get_current_user),
+):
+    now = datetime.now(timezone.utc)
+    promos = (
+        db.query(PromoCode)
+        .filter(PromoCode.is_active.is_(True), PromoCode.used_count < PromoCode.max_uses)
+        .order_by(PromoCode.discount_pct.desc())
+        .all()
+    )
+    result = []
+    for p in promos:
+        if p.expires_at:
+            exp = p.expires_at if p.expires_at.tzinfo else p.expires_at.replace(tzinfo=timezone.utc)
+            if exp <= now:
+                continue
+        result.append(p)
+    return result
 
 
 @router.get("", response_model=list[PromoResponse])
@@ -33,6 +56,8 @@ def create_promo(
         code=normalized,
         discount_pct=payload.discount_pct,
         max_uses=payload.max_uses,
+        min_tickets=payload.min_tickets,
+        expires_at=payload.expires_at,
     )
     db.add(promo)
     db.commit()

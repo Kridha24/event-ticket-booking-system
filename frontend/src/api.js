@@ -81,6 +81,7 @@ export const api = {
   verifyPass: (token) =>
     request("/api/bookings/verify-pass", { method: "POST", body: JSON.stringify({ token }) }),
   getPromos: () => request("/api/promos"),
+  getActivePromos: () => request("/api/promos/active"),
   createPromo: (payload) => request("/api/promos", { method: "POST", body: JSON.stringify(payload) }),
   togglePromo: (id, is_active) =>
     request(`/api/promos/${id}`, { method: "PATCH", body: JSON.stringify({ is_active }) }),

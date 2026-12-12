@@ -7,12 +7,11 @@ import Button from "./ui/Button";
 import { INPUT_CLASS } from "./ui/Field";
 import { Panel } from "./ui/Layout";
 
-const OFFERS = [
+const DEFAULT_OFFERS = [
   {
     code: "WELCOME20",
-    title: "20% Instant Welcome Discount",
-    desc: "Valid on all upcoming live shows & summits",
-    pct: 20,
+    discount_pct: 20,
+    min_tickets: 1,
     badge: "POPULAR",
   },
 ];
@@ -32,8 +31,25 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
 
   const [qty, setQty] = useState(1);
   const [promo, setPromo] = useState("");
+  const [offers, setOffers] = useState(DEFAULT_OFFERS);
   const [submitting, setSubmitting] = useState(false);
   const [holdSecondsLeft, setHoldSecondsLeft] = useState(null);
+
+  useEffect(() => {
+    if (!user) return undefined;
+    let cancelled = false;
+    api
+      .getActivePromos()
+      .then((list) => {
+        if (!cancelled && Array.isArray(list) && list.length > 0) {
+          setOffers(list);
+        }
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [user]);
 
   const unitPrice = activeTier ? activeTier.price : event.ticket_price;
   const availableForSelection = activeTier ? activeTier.seats_available : event.seats_available;
@@ -81,9 +97,11 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
   const bannerImg = getEventBannerImage(event.category);
   const displayName = user?.name || user?.sub?.split("@")[0] || "Attendee";
 
-  const matchedOffer = OFFERS.find((o) => o.code === promo.trim().toUpperCase());
+  const matchedOffer = offers.find(
+    (o) => o.code === promo.trim().toUpperCase() && qty >= (o.min_tickets ?? 1)
+  );
   const subtotal = unitPrice * qty;
-  const estDiscount = matchedOffer ? Math.round((subtotal * matchedOffer.pct) / 100) : 0;
+  const estDiscount = matchedOffer ? Math.round((subtotal * matchedOffer.discount_pct) / 100) : 0;
   const estTotal = Math.max(0, subtotal - estDiscount);
 
   const handleConfirm = async () => {
@@ -215,7 +233,9 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
               Tap an offer to apply it automatically, or enter a custom code below.
             </p>
             <div className="flex flex-col gap-3">
-              {OFFERS.map((offer) => {
+              {offers.map((offer) => {
+                const minReq = offer.min_tickets ?? 1;
+                const eligible = qty >= minReq;
                 const applied = promo.trim().toUpperCase() === offer.code;
                 return (
                   <div
@@ -232,15 +252,24 @@ export default function EventDetailPage({ event, user, now, onBack, onBook }) {
                           {offer.code}
                         </code>
                         <span className="rounded-full bg-fuchsia-500/20 px-2 py-0.5 text-[10px] font-bold text-fuchsia-300">
-                          {offer.badge}
+                          {offer.discount_pct}% OFF
                         </span>
                       </div>
-                      <div className="mt-1 text-sm font-bold text-white">{offer.title}</div>
-                      <div className="text-xs text-slate-400">{offer.desc}</div>
+                      <div className="mt-1 text-sm font-bold text-white">
+                        {offer.discount_pct}% Instant Discount
+                      </div>
+                      <div className="text-xs text-slate-400">
+                        {eligible
+                          ? minReq > 1
+                            ? `Unlocked with ${qty} tickets!`
+                            : "Valid on all upcoming live shows & summits"
+                          : `Add ${minReq - qty} more ticket(s) to unlock (${minReq}+ required)`}
+                      </div>
                     </div>
                     <Button
                       variant={applied ? "ghost" : "primary"}
                       size="sm"
+                      disabled={!eligible && !applied}
                       onClick={() => setPromo(applied ? "" : offer.code)}
                     >
                       {applied ? "Applied ✓" : `Apply ${offer.code}`}

@@ -104,6 +104,8 @@ class PromoCode(Base):
     max_uses = Column(Integer, nullable=False)
     used_count = Column(Integer, default=0, nullable=False)
     is_active = Column(Boolean, default=True, nullable=False)
+    min_tickets = Column(Integer, default=1, nullable=False)
+    expires_at = Column(DateTime(timezone=True), nullable=True)
 
 
 class Booking(Base):

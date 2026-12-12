@@ -40,7 +40,13 @@ export default function App() {
   const [selectedPass, setSelectedPass] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null);
   const [eventForm, setEventForm] = useState(EMPTY_EVENT_FORM);
-  const [promoForm, setPromoForm] = useState({ code: "", discount_pct: "20", max_uses: "25" });
+  const [promoForm, setPromoForm] = useState({
+    code: "",
+    discount_pct: "20",
+    max_uses: "25",
+    min_tickets: "1",
+    expires_at: "",
+  });
   const [notice, setNotice] = useState({ type: "", text: "" });
 
   const showNotice = useCallback((type, text) => {
@@ -188,8 +194,18 @@ export default function App() {
         code: promoForm.code.trim().toUpperCase(),
         discount_pct: Number(promoForm.discount_pct),
         max_uses: Number(promoForm.max_uses),
+        min_tickets: Number(promoForm.min_tickets || 1),
+        ...(promoForm.expires_at
+          ? { expires_at: new Date(promoForm.expires_at).toISOString() }
+          : {}),
       });
-      setPromoForm({ code: "", discount_pct: "20", max_uses: "25" });
+      setPromoForm({
+        code: "",
+        discount_pct: "20",
+        max_uses: "25",
+        min_tickets: "1",
+        expires_at: "",
+      });
       await loadAdminData();
       showNotice("success", "Promo code activated!");
     } catch (err) {

@@ -96,6 +96,8 @@ class PromoCreate(BaseModel):
     code: str = Field(..., min_length=2, max_length=32)
     discount_pct: float = Field(..., gt=0, le=100)
     max_uses: StrictInt = Field(..., gt=0)
+    min_tickets: StrictInt = Field(default=1, ge=1)
+    expires_at: datetime | None = None
 
 
 class PromoResponse(BaseModel):
@@ -105,6 +107,8 @@ class PromoResponse(BaseModel):
     max_uses: int
     used_count: int
     is_active: bool = True
+    min_tickets: int = 1
+    expires_at: datetime | None = None
 
     model_config = ConfigDict(from_attributes=True)
 

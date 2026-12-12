@@ -46,7 +46,7 @@ export default function HostAndPromoPage({
       />
 
       <Panel as="form" onSubmit={onCreatePromo} className="flex flex-col gap-4">
-        <div className="grid gap-3.5 sm:grid-cols-3">
+        <div className="grid gap-3.5 sm:grid-cols-2 lg:grid-cols-5">
           <TextField
             label="Code"
             placeholder="FESTIVE25"
@@ -70,6 +70,20 @@ export default function HostAndPromoPage({
             required
             value={promoForm.max_uses}
             onChange={(e) => onPromoFormChange({ ...promoForm, max_uses: e.target.value })}
+          />
+          <TextField
+            label="Min Tickets"
+            type="number"
+            min="1"
+            required
+            value={promoForm.min_tickets ?? "1"}
+            onChange={(e) => onPromoFormChange({ ...promoForm, min_tickets: e.target.value })}
+          />
+          <TextField
+            label="Expires At (Opt.)"
+            type="datetime-local"
+            value={promoForm.expires_at ?? ""}
+            onChange={(e) => onPromoFormChange({ ...promoForm, expires_at: e.target.value })}
           />
         </div>
         <div className="flex justify-end">
