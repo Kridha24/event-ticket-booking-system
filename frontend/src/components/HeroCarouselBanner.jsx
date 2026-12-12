@@ -32,7 +32,7 @@ export default function HeroCarouselBanner({
     }
     const timer = setInterval(() => {
       setActiveIdx((prev) => (prev + 1) % count);
-    }, 5000);
+    }, 4000);
     return () => clearInterval(timer);
   }, [count, paused, motionEnabled]);
 
@@ -99,7 +99,10 @@ export default function HeroCarouselBanner({
             <div className="flex flex-wrap items-center gap-2">
               <span className="inline-flex items-center gap-1.5 rounded-full bg-rose-500 px-3 py-1 text-[10px] font-black tracking-wider text-white uppercase shadow-sm">
                 <span className="size-1.5 animate-pulse rounded-full bg-white" />
-                LIVE
+                ((•)) LIVE
+              </span>
+              <span className="rounded-full bg-lime-400 px-2.5 py-1 text-[10px] font-black tracking-wider text-[#080d1a] uppercase">
+                Promoted
               </span>
               <span className="rounded-full border border-lime-400/40 bg-lime-400/15 px-3 py-1 text-[10px] font-extrabold tracking-wider text-lime-300 uppercase backdrop-blur-md">
                 {current.category} · {current.event_code}

@@ -1,5 +1,6 @@
 import { fireEvent, render, screen } from "@testing-library/react";
 import { describe, expect, it, vi } from "vitest";
+import AccountDrawer from "../components/AccountDrawer";
 import AuthModal from "../components/AuthModal";
 import HeroCarouselBanner from "../components/HeroCarouselBanner";
 import TopNavbar from "../components/TopNavbar";
@@ -32,6 +33,7 @@ describe("BookMyShow-style Discovery Shell", () => {
   it("renders TopNavbar with search, city selector, category strip, and Sign In for guests", () => {
     const onChangeFilters = vi.fn();
     const onOpenAuth = vi.fn();
+    const onOpenDrawer = vi.fn();
     const onNavigate = vi.fn();
 
     render(
@@ -42,17 +44,18 @@ describe("BookMyShow-style Discovery Shell", () => {
         onChangeFilters={onChangeFilters}
         onNavigate={onNavigate}
         onOpenAuth={onOpenAuth}
+        onOpenDrawer={onOpenDrawer}
         onOpenOffers={vi.fn()}
-        onLogout={vi.fn()}
         colorMode="dark"
         onToggleColorMode={vi.fn()}
       />
     );
 
-    expect(screen.getByPlaceholderText(/Search for Matches, Concerts/i)).toBeTruthy();
+    expect(screen.getByPlaceholderText(/Search for concerts, matches/i)).toBeTruthy();
     expect(screen.getByRole("button", { name: "Live Sports" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "ListYourShow" })).toBeTruthy();
     expect(screen.getByRole("button", { name: "Offers" })).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Your Bookings" })).toBeTruthy();
 
     fireEvent.change(screen.getByLabelText("City filter"), { target: { value: "Mumbai" } });
     expect(onChangeFilters).toHaveBeenCalledWith({ ...EMPTY_FILTERS, venue: "Mumbai" });
@@ -62,6 +65,9 @@ describe("BookMyShow-style Discovery Shell", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Sign In" }));
     expect(onOpenAuth).toHaveBeenCalledWith("login");
+
+    fireEvent.click(screen.getByRole("button", { name: "Open account menu" }));
+    expect(onOpenDrawer).toHaveBeenCalledTimes(1);
   });
 
   it("renders HeroCarouselBanner, advances slides, and triggers Book Now", () => {
@@ -108,5 +114,57 @@ describe("BookMyShow-style Discovery Shell", () => {
       email: "riya@example.com",
       password: "Secret123",
     });
+  });
+
+  it("renders AccountDrawer in logged-out Hey! state with lock badges and Login / Register CTA", () => {
+    const onOpenAuth = vi.fn();
+    const onClose = vi.fn();
+
+    render(
+      <AccountDrawer
+        open={true}
+        user={null}
+        colorMode="light"
+        onClose={onClose}
+        onOpenAuth={onOpenAuth}
+        onNavigate={vi.fn()}
+        onOpenOffers={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("Hey!")).toBeTruthy();
+    expect(screen.getByText("Your Bookings")).toBeTruthy();
+    expect(screen.getAllByLabelText("Locked").length).toBeGreaterThanOrEqual(2);
+
+    fireEvent.click(screen.getByRole("button", { name: "Login / Register" }));
+    expect(onClose).toHaveBeenCalledTimes(1);
+    expect(onOpenAuth).toHaveBeenCalledWith("login");
+  });
+
+  it("renders AccountDrawer for authenticated admin and closes on Escape", () => {
+    const onClose = vi.fn();
+    const onNavigate = vi.fn();
+
+    render(
+      <AccountDrawer
+        open={true}
+        user={{ name: "Admin", sub: "admin@example.com", role: "admin" }}
+        colorMode="dark"
+        activeBookingsCount={2}
+        waitlist={[{ id: 1, status: "NOTIFIED" }]}
+        onClose={onClose}
+        onOpenAuth={vi.fn()}
+        onNavigate={onNavigate}
+        onOpenOffers={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+
+    expect(screen.getByText("Hey, Admin!")).toBeTruthy();
+    expect(screen.getByText("Gate Pass Scanner & Admin Console")).toBeTruthy();
+
+    fireEvent.keyDown(window, { key: "Escape" });
+    expect(onClose).toHaveBeenCalledTimes(1);
   });
 });

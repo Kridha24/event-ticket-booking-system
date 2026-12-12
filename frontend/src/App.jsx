@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "./api";
+import AccountDrawer from "./components/AccountDrawer";
 import AdminDashboard from "./components/AdminDashboard";
 import AuroraBackground from "./components/AuroraBackground";
 import AuthModal from "./components/AuthModal";
@@ -7,7 +8,6 @@ import BookingCard from "./components/BookingCard";
 import ETicketModal from "./components/ETicketModal";
 import EventCard from "./components/EventCard";
 import EventDetailPage from "./components/EventDetailPage";
-import EventFilters from "./components/EventFilters";
 import EventFormFields, { EMPTY_EVENT_FORM } from "./components/EventFormFields";
 import HeroCarouselBanner from "./components/HeroCarouselBanner";
 import HostAndPromoPage from "./components/HostAndPromoPage";
@@ -20,6 +20,7 @@ import Modal from "./components/ui/Modal";
 import { useAuth } from "./hooks/useAuth";
 import { useStagePassData } from "./hooks/useStagePassData";
 import { toDatetimeLocal, toEventPayload } from "./lib/events";
+import { EMPTY_FILTERS, hasActiveFilters } from "./lib/filters";
 
 export default function App() {
   const [theme, setTheme] = useState(() => localStorage.getItem("stagepass_theme") || "aurora");
@@ -40,6 +41,7 @@ export default function App() {
   const [selectedPass, setSelectedPass] = useState(null);
   const [confirmAction, setConfirmAction] = useState(null);
   const [authModalOpen, setAuthModalOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [pendingIntent, setPendingIntent] = useState(null);
   const [offersOpen, setOffersOpen] = useState(false);
   const [eventForm, setEventForm] = useState(EMPTY_EVENT_FORM);
@@ -361,8 +363,8 @@ export default function App() {
           setActiveTab(tab);
         }}
         onOpenAuth={openAuth}
+        onOpenDrawer={() => setDrawerOpen(true)}
         onOpenOffers={() => setOffersOpen(true)}
-        onLogout={handleLogout}
         activeBookingsCount={activeBookingsCount}
         colorMode={colorMode}
         onToggleColorMode={() =>
@@ -391,18 +393,24 @@ export default function App() {
                 onSelect={setSelectedEvent}
               />
 
-              <section className="mb-6 flex flex-col gap-4">
-                <div className="flex flex-wrap items-end justify-between gap-3">
-                  <div>
-                    <h1 className="font-display text-2xl font-black tracking-tight text-white sm:text-3xl">
-                      Recommended Events &amp; Live Matches
-                    </h1>
-                    <p className="text-xs text-slate-400 sm:text-sm">
-                      {events.length} upcoming show{events.length === 1 ? "" : "s"} · Instant QR passes &amp; real-time seat locks
-                    </p>
-                  </div>
+              <section className="mb-6 flex flex-wrap items-end justify-between gap-3">
+                <div>
+                  <h1 className="font-display text-2xl font-black tracking-tight text-white sm:text-3xl">
+                    Recommended Events &amp; Live Matches
+                  </h1>
+                  <p className="text-xs text-slate-400 sm:text-sm">
+                    {events.length} upcoming show{events.length === 1 ? "" : "s"} · Instant QR passes &amp; real-time seat locks
+                  </p>
                 </div>
-                <EventFilters filters={filters} onChange={setFilters} />
+                {hasActiveFilters(filters) && (
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => setFilters(EMPTY_FILTERS)}
+                  >
+                    Clear Filters ✕
+                  </Button>
+                )}
               </section>
 
               {events.length === 0 ? (
@@ -615,6 +623,23 @@ export default function App() {
               )}
             </div>
           </main>
+
+      <AccountDrawer
+        open={drawerOpen}
+        user={user}
+        colorMode={colorMode}
+        activeBookingsCount={activeBookingsCount}
+        waitlist={waitlist}
+        onClose={() => setDrawerOpen(false)}
+        onOpenAuth={openAuth}
+        onNavigate={(tab) => {
+          setSelectedEvent(null);
+          if (tab === "analytics") loadAdminData();
+          setActiveTab(tab);
+        }}
+        onOpenOffers={() => setOffersOpen(true)}
+        onLogout={handleLogout}
+      />
 
       <AuthModal
         key={authMode}
