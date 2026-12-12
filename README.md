@@ -19,14 +19,14 @@ Full-stack, concurrency-safe Event Ticket Booking System built with **FastAPI**,
 |---|---|---|---|
 | Auth | `POST /api/auth/register`, `POST /api/auth/login` | Public (Rate Limited) | JWT bearer token (`HS256`) + `bcrypt` |
 | Auth | `PUT /api/auth/me`, `GET /api/auth/users` | Authenticated / Admin | Update profile name (refreshes JWT) / list registered users |
-| Events | `GET /api/events`, `GET /api/events/search` | Authenticated | Upcoming events & multi-filter search with optional `limit`/`offset` |
+| Events | `GET /api/events`, `GET /api/events/search`, `GET /api/events/{id}/seats` | Public | Upcoming events, multi-filter search & category-adaptive 3D seat/table layout |
 | Events | `POST /api/events`, `PUT /api/events/{id}`, `DELETE /api/events/{id}` | Admin | Event CRUD (optional `tiers`, active-booking delete guard) |
 | Events | `POST /api/events/{id}/add-seats`, `GET /api/events/analytics` | Admin | Row-locked seat addition / full revenue, occupancy & live telemetry |
 | Holds & Waitlist | `POST/DELETE /api/events/{id}/hold`, `POST/DELETE /api/events/{id}/waitlist`, `GET /api/waitlist/me` | Authenticated | 5-min soft seat holds & sold-out waitlist with auto-promotion |
 | Bookings | `POST /api/events/{id}/book` | Authenticated | Supports `tickets`, `promo_code`, `tier_name`, and `Idempotency-Key` |
 | Bookings | `GET /api/bookings/me`, `GET /api/bookings` | Owner / Admin | User's bookings with event summary / global admin bookings feed |
 | Bookings | `POST /api/bookings/{id}/cancel`, `POST /api/bookings/verify-pass` | Owner / Admin | Cancel & restore seats/promos/waitlist; HMAC gate check-in scanner |
-| Promos | `GET /api/promos`, `GET /api/promos/active`, `POST /api/promos`, `PATCH/DELETE /api/promos/{id}` | Admin / Auth | Smart promo rules (`min_tickets`, `expires_at`, `is_active`) |
+| Promos | `GET /api/promos/active`, `GET /api/promos`, `POST /api/promos`, `PATCH/DELETE /api/promos/{id}` | Public / Admin | Active offers & smart promo rules (`min_tickets`, `expires_at`, `is_active`) |
 
 ## Setup & Run Locally
 
@@ -74,6 +74,23 @@ Open `http://localhost:5173` in your browser.
 - **Default Admin:** `admin@example.com` / `Admin123!` (auto-fill button available on the Sign In screen)
 - **Sample Promo Code:** `WELCOME20` (20% discount)
 
+## Live Deployment Guide (Render + Vercel)
+
+### 1. Backend on Render (FastAPI + PostgreSQL)
+- Connect this repository on Render (uses [render.yaml](render.yaml) with `rootDir: backend`).
+- **Start Command:** `uvicorn app.main:app --host 0.0.0.0 --port $PORT`
+- **Healthcheck Path:** `/api/health`
+- **Environment Variables:**
+  - `DATABASE_URL` — PostgreSQL connection string (`postgres://` is automatically normalized to `postgresql+psycopg2://`)
+  - `SECRET_KEY` — Strong random JWT signing key
+  - `ALLOWED_ORIGINS` — Comma-separated frontend URLs (e.g. `https://your-app.vercel.app`)
+  - `AUTO_SEED` — `true` (idempotently seeds multi-category events, `WELCOME20`, and demo admin on startup)
+
+### 2. Frontend on Vercel (React 19 + Vite)
+- Import the repository in Vercel with **Root Directory** set to `frontend` ([vercel.json](frontend/vercel.json) handles SPA rewrites).
+- **Environment Variable:**
+  - `VITE_API_BASE_URL` — Your live Render backend URL (e.g. `https://stagepass-api.onrender.com`)
+
 ## Test Report
 
 ### Backend (`pytest`)
@@ -82,7 +99,7 @@ cd backend
 source venv/bin/activate
 python -m pytest -q
 ```
-- **Result:** `61 passed` across 14 test modules (auth, profile, admin users/bookings/telemetry, events, tiers, seat holds, waitlist, smart promos, promo management, check-in verification, concurrency, idempotency, healthcheck, rate limiting, and spec contract).
+- **Result:** `64 passed` across 15 test modules (auth, profile, admin users/bookings/telemetry, events, tiers, universal 3D seat map & mixed-seat pricing, seat-level `409` locks, seat holds, waitlist, smart promos, promo management, check-in verification, concurrency, idempotency, healthcheck, rate limiting, and spec contract).
 
 ### Frontend (`npm test` & `npm run build`)
 ```bash
@@ -90,8 +107,8 @@ cd frontend
 npm test
 npm run build
 ```
-- **Result:** `19 passed` across 7 test files (`api.test.js`, `events.test.js`, `TicketQrSvg.test.jsx`, `EventCard.test.jsx`, `BookingCard.test.jsx`, `SettingsAndWelcome.test.jsx`, `Tilt3DCard.test.jsx`).
-- **Production Build:** `vite build` succeeds cleanly (58 modules).
+- **Result:** `31 passed` across 9 test files (`api.test.js`, `events.test.js`, `TicketQrSvg.test.jsx`, `EventCard.test.jsx`, `BookingCard.test.jsx`, `SettingsAndWelcome.test.jsx`, `Tilt3DCard.test.jsx`, `BookMyShowDiscovery.test.jsx`, `SeatMap3D.test.jsx`).
+- **Production Build:** `vite build` succeeds cleanly (60 modules).
 
 ## Screenshots
 *(Add screenshots of the Discover, Auth Portal, My Bookings / 3D QR E-Ticket, and Admin Control Center views here before final submission.)*

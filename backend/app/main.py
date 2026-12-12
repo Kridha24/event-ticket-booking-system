@@ -1,4 +1,6 @@
+from contextlib import asynccontextmanager
 import logging
+import os
 import time
 import uuid
 from fastapi import Depends, FastAPI, HTTPException, Request, status
@@ -26,11 +28,24 @@ if not settings.skip_create_all:
                 with engine.begin() as conn:
                     conn.execute(text(f"ALTER TABLE {table_name} ADD COLUMN seat_labels JSON DEFAULT '[]'"))
 
-app = FastAPI(title="Event Ticket Booking System")
+@asynccontextmanager
+async def lifespan(_app: FastAPI):
+    if settings.auto_seed and not settings.skip_create_all and "PYTEST_CURRENT_TEST" not in os.environ:
+        try:
+            from seed import seed_data
+
+            seed_data()
+        except Exception as exc:
+            logger.warning("Auto-seed skipped on startup: %s", exc)
+    yield
+
+
+app = FastAPI(title="Event Ticket Booking System", lifespan=lifespan)
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=settings.cors_origins_list,
+    allow_origin_regex=r"https://.*\.vercel\.app" if settings.allow_vercel_previews else None,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
@@ -63,6 +78,7 @@ app.include_router(waitlist.router)
 
 
 @app.get("/health")
+@app.get("/api/health")
 def health_check(db: Session = Depends(get_db)):
     try:
         db.execute(text("SELECT 1"))
