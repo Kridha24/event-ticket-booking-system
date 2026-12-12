@@ -48,5 +48,7 @@ def login_user(payload: UserLogin, db: Session = Depends(get_db)):
             detail="Invalid email or password",
         )
 
-    token = create_access_token({"sub": user.email, "role": user.role, "user_id": user.id})
+    token = create_access_token(
+        {"sub": user.email, "name": user.name, "role": user.role, "user_id": user.id}
+    )
     return TokenResponse(access_token=token)

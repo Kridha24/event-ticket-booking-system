@@ -1,12 +1,15 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { api } from "./api";
+import AuroraBackground from "./components/AuroraBackground";
 import AuthPage from "./components/AuthPage";
 import BookingCard from "./components/BookingCard";
 import ETicketModal from "./components/ETicketModal";
 import EventCard from "./components/EventCard";
 import EventFilters from "./components/EventFilters";
 import EventFormFields, { EMPTY_EVENT_FORM } from "./components/EventFormFields";
-import Navbar from "./components/Navbar";
+import SettingsPage from "./components/SettingsPage";
+import Sidebar from "./components/Sidebar";
+import WelcomeBanner from "./components/WelcomeBanner";
 import Button from "./components/ui/Button";
 import { TextField } from "./components/ui/Field";
 import { EmptyState, Panel, SectionHeader, Toast } from "./components/ui/Layout";
@@ -23,12 +26,17 @@ export default function App() {
     return saved ? parseJwt(saved) : null;
   });
 
+  const [theme, setTheme] = useState(() => localStorage.getItem("stagepass_theme") || "aurora");
+  const [motionEnabled, setMotionEnabled] = useState(
+    () => localStorage.getItem("stagepass_motion") !== "false"
+  );
+
   const [events, setEvents] = useState([]);
   const [bookings, setBookings] = useState([]);
   const [analytics, setAnalytics] = useState(null);
   const [promos, setPromos] = useState([]);
 
-  const [activeTab, setActiveTab] = useState("discover"); // discover | tickets | admin | analytics | auth
+  const [activeTab, setActiveTab] = useState("discover"); // discover | tickets | admin | analytics | settings | auth
   const [authMode, setAuthMode] = useState("signup");
   const [filters, setFilters] = useState(EMPTY_FILTERS);
   const [loading, setLoading] = useState(false);
@@ -38,6 +46,16 @@ export default function App() {
   const [eventForm, setEventForm] = useState(EMPTY_EVENT_FORM);
   const [promoForm, setPromoForm] = useState({ code: "", discount_pct: "20", max_uses: "25" });
   const [notice, setNotice] = useState({ type: "", text: "" });
+
+  const handleThemeChange = (nextTheme) => {
+    setTheme(nextTheme);
+    localStorage.setItem("stagepass_theme", nextTheme);
+  };
+
+  const handleMotionChange = (nextMotion) => {
+    setMotionEnabled(nextMotion);
+    localStorage.setItem("stagepass_motion", String(nextMotion));
+  };
 
   const showNotice = useCallback((type, text) => {
     setNotice({ type, text });
@@ -122,7 +140,9 @@ export default function App() {
       setBookings([]);
       setAnalytics(null);
       setPromos([]);
-      setActiveTab((prev) => (prev === "discover" || prev === "auth" ? prev : "discover"));
+      setActiveTab((prev) =>
+        prev === "discover" || prev === "auth" || prev === "settings" ? prev : "discover"
+      );
     }
   }, [token, loadBookings]);
 
@@ -269,23 +289,11 @@ export default function App() {
   const now = new Date();
 
   return (
-    <div className="min-h-screen">
-      <Navbar
-        user={user}
-        activeTab={activeTab}
-        onNavigate={(tab) => {
-          if (tab === "analytics") loadAdminData();
-          setActiveTab(tab);
-        }}
-        activeBookingsCount={activeBookingsCount}
-        onSignIn={() => openAuthPage("login")}
-        onSignUp={() => openAuthPage("signup")}
-        onLogout={handleLogout}
-      />
-
+    <div className="relative min-h-screen">
+      <AuroraBackground theme={theme} motionEnabled={motionEnabled} />
       <Toast notice={notice} />
 
-      {activeTab === "auth" && !user && (
+      {activeTab === "auth" && !user ? (
         <AuthPage
           key={authMode}
           initialMode={authMode}
@@ -293,6 +301,263 @@ export default function App() {
           onSubmit={handleAuthSubmit}
           onBack={() => setActiveTab("discover")}
         />
+      ) : (
+        <div className="flex min-h-screen flex-col lg:flex-row">
+          <Sidebar
+            user={user}
+            activeTab={activeTab}
+            onNavigate={(tab) => {
+              if (tab === "analytics") loadAdminData();
+              setActiveTab(tab);
+            }}
+            activeBookingsCount={activeBookingsCount}
+            onSignIn={() => openAuthPage("login")}
+            onSignUp={() => openAuthPage("signup")}
+            onLogout={handleLogout}
+          />
+
+          <main className="min-w-0 flex-1 animate-fade-up px-4 pt-7 pb-20 sm:px-8">
+            <div className="mx-auto max-w-6xl">
+              {activeTab === "discover" && (
+                <>
+                  {user && (
+                    <WelcomeBanner
+                      user={user}
+                      eventCount={events.length}
+                      bookingCount={activeBookingsCount}
+                    />
+                  )}
+
+                  <section className="mb-7 flex flex-col items-center gap-4 text-center">
+                    {!user && (
+                      <div>
+                        <h1 className="mb-2 bg-linear-to-r from-white from-25% via-fuchsia-400 via-65% to-sky-400 bg-clip-text text-3xl font-extrabold tracking-tight text-transparent sm:text-[42px]">
+                          Live experiences, instant seats.
+                        </h1>
+                        <p className="mx-auto max-w-xl text-[15px] text-slate-300">
+                          Browse concerts, tech summits, and live shows with real-time seat inventory.
+                          Try promo code <code className="text-purple-300">WELCOME20</code> at checkout.
+                        </p>
+                      </div>
+                    )}
+                    {user && <EventFilters filters={filters} onChange={setFilters} />}
+                  </section>
+
+                  {!user ? (
+                    <EmptyState
+                      title="Sign in to browse upcoming events"
+                      message="Create a free account or sign in to view live seat availability, search events, and book tickets."
+                    >
+                      <div className="flex justify-center gap-3">
+                        <Button variant="ghost" onClick={() => openAuthPage("login")}>
+                          Sign in
+                        </Button>
+                        <Button onClick={() => openAuthPage("signup")}>Get Started</Button>
+                      </div>
+                    </EmptyState>
+                  ) : events.length === 0 ? (
+                    <EmptyState
+                      title="No matching events found"
+                      message="Try clearing your search or switching category filters."
+                    />
+                  ) : (
+                    <div className="grid grid-cols-1 gap-7 md:grid-cols-2 xl:grid-cols-3">
+                      {events.map((ev) => (
+                        <EventCard
+                          key={ev.id}
+                          event={ev}
+                          user={user}
+                          now={now}
+                          onBook={handleBook}
+                          onAddSeats={handleAddSeats}
+                          onEdit={(item) =>
+                            setEditingEvent({ ...item, date_time: toDatetimeLocal(item.date_time) })
+                          }
+                          onDelete={handleDeleteEvent}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </>
+              )}
+
+              {activeTab === "tickets" && user && (
+                <section>
+                  <SectionHeader
+                    title="My Bookings"
+                    subtitle="View your scannable digital entry passes or cancel upcoming bookings."
+                  />
+                  {bookings.length === 0 ? (
+                    <EmptyState
+                      title="No tickets booked yet"
+                      message="Explore upcoming events and reserve your spot."
+                    >
+                      <Button onClick={() => setActiveTab("discover")}>Browse Events</Button>
+                    </EmptyState>
+                  ) : (
+                    <div className="flex flex-col gap-4">
+                      {bookings.map((b) => (
+                        <BookingCard
+                          key={b.id}
+                          booking={b}
+                          now={now}
+                          onCancel={handleCancelBooking}
+                          onViewPass={setSelectedPass}
+                        />
+                      ))}
+                    </div>
+                  )}
+                </section>
+              )}
+
+              {activeTab === "analytics" && user?.role === "admin" && (
+                <section>
+                  <SectionHeader
+                    title="Live Revenue & Occupancy Analytics"
+                    subtitle="Real-time inventory utilization and confirmed ticket sales."
+                  />
+                  {analytics && (
+                    <>
+                      <div className="mb-6 grid gap-3.5 sm:grid-cols-3">
+                        <Panel>
+                          <span className="block text-[11px] text-slate-400">
+                            Gross Confirmed Revenue
+                          </span>
+                          <h2 className="mt-1.5 text-2xl font-extrabold text-white">
+                            {formatINR(analytics.total_revenue)}
+                          </h2>
+                        </Panel>
+                        <Panel>
+                          <span className="block text-[11px] text-slate-400">Total Tickets Sold</span>
+                          <h2 className="mt-1.5 text-2xl font-extrabold text-white">
+                            {analytics.total_tickets_sold}
+                          </h2>
+                        </Panel>
+                        <Panel>
+                          <span className="block text-[11px] text-slate-400">Active Events</span>
+                          <h2 className="mt-1.5 text-2xl font-extrabold text-white">
+                            {analytics.total_events}
+                          </h2>
+                        </Panel>
+                      </div>
+
+                      <Panel className="flex flex-col gap-4">
+                        {analytics.events.map((item) => (
+                          <div key={item.event_id} className="border-b border-white/10 pb-3 last:border-0 last:pb-0">
+                            <div className="mb-1.5 flex flex-wrap justify-between gap-2 text-sm">
+                              <strong>
+                                {item.name}{" "}
+                                <span className="font-normal text-slate-400">({item.event_code})</span>
+                              </strong>
+                              <span className="text-slate-300">
+                                {item.tickets_sold} sold · {item.seats_available} left (
+                                {item.occupancy_pct}%) ·{" "}
+                                <strong className="text-white">{formatINR(item.revenue)}</strong>
+                              </span>
+                            </div>
+                            <div className="h-2 overflow-hidden rounded-full bg-white/10">
+                              <div
+                                className="h-full bg-linear-to-r from-indigo-500 to-fuchsia-500 transition-all"
+                                style={{ width: `${item.occupancy_pct}%` }}
+                              />
+                            </div>
+                          </div>
+                        ))}
+                      </Panel>
+                    </>
+                  )}
+                </section>
+              )}
+
+              {activeTab === "admin" && user?.role === "admin" && (
+                <section className="mx-auto max-w-2xl">
+                  <SectionHeader
+                    title="Host a New Event"
+                    subtitle="Published events immediately appear in the live marketplace."
+                  />
+
+                  <Panel as="form" onSubmit={handleCreateEvent} className="flex flex-col gap-4">
+                    <EventFormFields value={eventForm} onChange={setEventForm} />
+                    <div className="mt-1.5 flex justify-end gap-2.5">
+                      <Button variant="ghost" onClick={() => setActiveTab("discover")}>
+                        Cancel
+                      </Button>
+                      <Button type="submit" disabled={loading}>
+                        {loading ? "Publishing..." : "Publish Event"}
+                      </Button>
+                    </div>
+                  </Panel>
+
+                  <SectionHeader
+                    className="mt-9"
+                    title="Manage Promo Codes"
+                    subtitle="Create percentage discount coupons for checkout."
+                  />
+
+                  <Panel as="form" onSubmit={handleCreatePromo} className="flex flex-col gap-4">
+                    <div className="grid gap-3.5 sm:grid-cols-3">
+                      <TextField
+                        label="Code"
+                        placeholder="FESTIVE25"
+                        required
+                        value={promoForm.code}
+                        onChange={(e) => setPromoForm({ ...promoForm, code: e.target.value })}
+                      />
+                      <TextField
+                        label="Discount (%)"
+                        type="number"
+                        min="1"
+                        max="100"
+                        required
+                        value={promoForm.discount_pct}
+                        onChange={(e) => setPromoForm({ ...promoForm, discount_pct: e.target.value })}
+                      />
+                      <TextField
+                        label="Max Uses"
+                        type="number"
+                        min="1"
+                        required
+                        value={promoForm.max_uses}
+                        onChange={(e) => setPromoForm({ ...promoForm, max_uses: e.target.value })}
+                      />
+                    </div>
+                    <div className="flex justify-end">
+                      <Button type="submit" disabled={loading}>
+                        Create Promo Code
+                      </Button>
+                    </div>
+                    {promos.length > 0 && (
+                      <div className="mt-2 divide-y divide-white/10 text-[13px]">
+                        {promos.map((p) => (
+                          <div key={p.id} className="flex justify-between py-2">
+                            <code className="font-mono text-purple-300">{p.code}</code>
+                            <span className="text-slate-300">
+                              {p.discount_pct}% OFF · Used {p.used_count}/{p.max_uses}
+                            </span>
+                          </div>
+                        ))}
+                      </div>
+                    )}
+                  </Panel>
+                </section>
+              )}
+
+              {activeTab === "settings" && (
+                <SettingsPage
+                  user={user}
+                  activeBookingsCount={activeBookingsCount}
+                  theme={theme}
+                  onThemeChange={handleThemeChange}
+                  motionEnabled={motionEnabled}
+                  onMotionChange={handleMotionChange}
+                  onLogout={handleLogout}
+                  onSignIn={() => openAuthPage("login")}
+                  onNotify={showNotice}
+                />
+              )}
+            </div>
+          </main>
+        </div>
       )}
 
       {selectedPass && (
@@ -320,224 +585,6 @@ export default function App() {
             </div>
           </form>
         </Modal>
-      )}
-
-      {activeTab !== "auth" && (
-        <main className="mx-auto max-w-6xl animate-fade-up px-4 pt-9 pb-16 sm:px-6">
-          {activeTab === "discover" && (
-            <>
-              <section className="mb-7 flex flex-col items-center gap-4.5 text-center">
-                <div>
-                  <h1 className="mb-2 bg-linear-to-r from-white from-25% via-fuchsia-400 via-65% to-sky-400 bg-clip-text text-3xl font-extrabold tracking-tight text-transparent sm:text-[42px]">
-                    Live experiences, instant seats.
-                  </h1>
-                  <p className="mx-auto max-w-xl text-[15px] text-slate-400">
-                    Browse concerts, tech summits, and live shows with real-time seat inventory.
-                    Try promo code <code className="text-purple-300">WELCOME20</code> at checkout.
-                  </p>
-                </div>
-                {user && <EventFilters filters={filters} onChange={setFilters} />}
-              </section>
-
-              {!user ? (
-                <EmptyState
-                  title="Sign in to browse upcoming events"
-                  message="Create a free account or sign in to view live seat availability, search events, and book tickets."
-                >
-                  <div className="flex justify-center gap-3">
-                    <Button variant="ghost" onClick={() => openAuthPage("login")}>
-                      Sign in
-                    </Button>
-                    <Button onClick={() => openAuthPage("signup")}>Get Started</Button>
-                  </div>
-                </EmptyState>
-              ) : events.length === 0 ? (
-                <EmptyState
-                  title="No matching events found"
-                  message="Try clearing your search or switching category filters."
-                />
-              ) : (
-                <div className="grid grid-cols-1 gap-6 md:grid-cols-2 lg:grid-cols-3">
-                  {events.map((ev) => (
-                    <EventCard
-                      key={ev.id}
-                      event={ev}
-                      user={user}
-                      now={now}
-                      onBook={handleBook}
-                      onAddSeats={handleAddSeats}
-                      onEdit={(item) =>
-                        setEditingEvent({ ...item, date_time: toDatetimeLocal(item.date_time) })
-                      }
-                      onDelete={handleDeleteEvent}
-                    />
-                  ))}
-                </div>
-              )}
-            </>
-          )}
-
-          {activeTab === "tickets" && user && (
-            <section>
-              <SectionHeader
-                title="My Bookings"
-                subtitle="View your scannable digital entry passes or cancel upcoming bookings."
-              />
-              {bookings.length === 0 ? (
-                <EmptyState
-                  title="No tickets booked yet"
-                  message="Explore upcoming events and reserve your spot."
-                >
-                  <Button onClick={() => setActiveTab("discover")}>Browse Events</Button>
-                </EmptyState>
-              ) : (
-                <div className="flex flex-col gap-4">
-                  {bookings.map((b) => (
-                    <BookingCard
-                      key={b.id}
-                      booking={b}
-                      now={now}
-                      onCancel={handleCancelBooking}
-                      onViewPass={setSelectedPass}
-                    />
-                  ))}
-                </div>
-              )}
-            </section>
-          )}
-
-          {activeTab === "analytics" && user?.role === "admin" && (
-            <section>
-              <SectionHeader
-                title="Live Revenue & Occupancy Analytics"
-                subtitle="Real-time inventory utilization and confirmed ticket sales."
-              />
-              {analytics && (
-                <>
-                  <div className="mb-6 grid gap-3.5 sm:grid-cols-3">
-                    <Panel>
-                      <span className="block text-[11px] text-slate-400">
-                        Gross Confirmed Revenue
-                      </span>
-                      <h2 className="mt-1.5 text-2xl font-extrabold text-white">
-                        {formatINR(analytics.total_revenue)}
-                      </h2>
-                    </Panel>
-                    <Panel>
-                      <span className="block text-[11px] text-slate-400">Total Tickets Sold</span>
-                      <h2 className="mt-1.5 text-2xl font-extrabold text-white">
-                        {analytics.total_tickets_sold}
-                      </h2>
-                    </Panel>
-                    <Panel>
-                      <span className="block text-[11px] text-slate-400">Active Events</span>
-                      <h2 className="mt-1.5 text-2xl font-extrabold text-white">
-                        {analytics.total_events}
-                      </h2>
-                    </Panel>
-                  </div>
-
-                  <Panel className="flex flex-col gap-4">
-                    {analytics.events.map((item) => (
-                      <div key={item.event_id} className="border-b border-white/10 pb-3 last:border-0 last:pb-0">
-                        <div className="mb-1.5 flex flex-wrap justify-between gap-2 text-sm">
-                          <strong>
-                            {item.name}{" "}
-                            <span className="font-normal text-slate-400">({item.event_code})</span>
-                          </strong>
-                          <span className="text-slate-300">
-                            {item.tickets_sold} sold · {item.seats_available} left (
-                            {item.occupancy_pct}%) ·{" "}
-                            <strong className="text-white">{formatINR(item.revenue)}</strong>
-                          </span>
-                        </div>
-                        <div className="h-2 overflow-hidden rounded-full bg-white/10">
-                          <div
-                            className="h-full bg-indigo-500 transition-all"
-                            style={{ width: `${item.occupancy_pct}%` }}
-                          />
-                        </div>
-                      </div>
-                    ))}
-                  </Panel>
-                </>
-              )}
-            </section>
-          )}
-
-          {activeTab === "admin" && user?.role === "admin" && (
-            <section className="mx-auto max-w-2xl">
-              <SectionHeader
-                title="Host a New Event"
-                subtitle="Published events immediately appear in the live marketplace."
-              />
-
-              <Panel as="form" onSubmit={handleCreateEvent} className="flex flex-col gap-4">
-                <EventFormFields value={eventForm} onChange={setEventForm} />
-                <div className="mt-1.5 flex justify-end gap-2.5">
-                  <Button variant="ghost" onClick={() => setActiveTab("discover")}>
-                    Cancel
-                  </Button>
-                  <Button type="submit" disabled={loading}>
-                    {loading ? "Publishing..." : "Publish Event"}
-                  </Button>
-                </div>
-              </Panel>
-
-              <SectionHeader
-                className="mt-9"
-                title="Manage Promo Codes"
-                subtitle="Create percentage discount coupons for checkout."
-              />
-
-              <Panel as="form" onSubmit={handleCreatePromo} className="flex flex-col gap-4">
-                <div className="grid gap-3.5 sm:grid-cols-3">
-                  <TextField
-                    label="Code"
-                    placeholder="FESTIVE25"
-                    required
-                    value={promoForm.code}
-                    onChange={(e) => setPromoForm({ ...promoForm, code: e.target.value })}
-                  />
-                  <TextField
-                    label="Discount (%)"
-                    type="number"
-                    min="1"
-                    max="100"
-                    required
-                    value={promoForm.discount_pct}
-                    onChange={(e) => setPromoForm({ ...promoForm, discount_pct: e.target.value })}
-                  />
-                  <TextField
-                    label="Max Uses"
-                    type="number"
-                    min="1"
-                    required
-                    value={promoForm.max_uses}
-                    onChange={(e) => setPromoForm({ ...promoForm, max_uses: e.target.value })}
-                  />
-                </div>
-                <div className="flex justify-end">
-                  <Button type="submit" disabled={loading}>
-                    Create Promo Code
-                  </Button>
-                </div>
-                {promos.length > 0 && (
-                  <div className="mt-2 divide-y divide-white/10 text-[13px]">
-                    {promos.map((p) => (
-                      <div key={p.id} className="flex justify-between py-2">
-                        <code className="font-mono text-purple-300">{p.code}</code>
-                        <span className="text-slate-300">
-                          {p.discount_pct}% OFF · Used {p.used_count}/{p.max_uses}
-                        </span>
-                      </div>
-                    ))}
-                  </div>
-                )}
-              </Panel>
-            </section>
-          )}
-        </main>
       )}
     </div>
   );

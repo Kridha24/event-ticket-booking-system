@@ -93,11 +93,15 @@ export default function EventCard({ event, user, now, onBook, onAddSeats, onEdit
   return (
     <article
       data-testid={`event-card-${event.id}`}
-      className="animate-fade-up overflow-hidden rounded-[18px] border border-white/10 bg-ink-850/80 shadow-[0_12px_30px_rgb(0_0_0/0.4)] backdrop-blur-md transition duration-300 hover:-translate-y-1 hover:border-purple-400/50 hover:shadow-[0_20px_42px_rgb(168_85_247/0.25)]"
+      className="group animate-fade-up overflow-hidden rounded-[20px] border border-white/10 bg-ink-850/85 shadow-[0_12px_30px_rgb(0_0_0/0.4)] backdrop-blur-md transition-all duration-300 ease-out hover:z-10 hover:-translate-y-2.5 hover:scale-[1.035] hover:border-fuchsia-400/60 hover:shadow-[0_28px_56px_rgb(168_85_247/0.35)]"
     >
-      <div className={`flex items-start justify-between bg-linear-to-br px-4.5 pt-6 pb-12 ${banner}`}>
-        <span className={PILL}>{event.category}</span>
-        <span className={PILL}>{event.event_code}</span>
+      <div className="overflow-hidden">
+        <div
+          className={`flex items-start justify-between bg-linear-to-br px-4.5 pt-6 pb-12 transition-transform duration-500 ease-out group-hover:scale-105 ${banner}`}
+        >
+          <span className={PILL}>{event.category}</span>
+          <span className={PILL}>{event.event_code}</span>
+        </div>
       </div>
 
       <div className="px-5 pt-4.5 pb-5">

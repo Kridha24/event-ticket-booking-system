@@ -1,0 +1,70 @@
+import { fireEvent, render, screen } from "@testing-library/react";
+import { describe, expect, it, vi } from "vitest";
+import SettingsPage from "../components/SettingsPage";
+import Sidebar from "../components/Sidebar";
+import WelcomeBanner from "../components/WelcomeBanner";
+
+describe("Sidebar, WelcomeBanner, and SettingsPage", () => {
+  it("greets the user by name in WelcomeBanner", () => {
+    render(
+      <WelcomeBanner
+        user={{ name: "Mihir Gupta", sub: "mihir@example.com", role: "user" }}
+        eventCount={10}
+        bookingCount={2}
+      />
+    );
+    expect(screen.getByText(/Welcome back, Mihir Gupta!/)).toBeTruthy();
+    expect(screen.getByText("10")).toBeTruthy();
+  });
+
+  it("navigates to Settings & Docs from the left Sidebar", () => {
+    const onNavigate = vi.fn();
+    render(
+      <Sidebar
+        user={{ name: "Mihir", sub: "mihir@example.com", role: "user" }}
+        activeTab="discover"
+        onNavigate={onNavigate}
+        activeBookingsCount={1}
+        onSignIn={vi.fn()}
+        onSignUp={vi.fn()}
+        onLogout={vi.fn()}
+      />
+    );
+    fireEvent.click(screen.getAllByText("Settings & Docs")[0]);
+    expect(onNavigate).toHaveBeenCalledWith("settings");
+  });
+
+  it("switches Settings sections (Appearance, Documentation, About & GitHub, Feedback)", () => {
+    const onThemeChange = vi.fn();
+    const onNotify = vi.fn();
+    render(
+      <SettingsPage
+        user={{ name: "Mihir", sub: "mihir@example.com", role: "user", user_id: 4 }}
+        activeBookingsCount={2}
+        theme="aurora"
+        onThemeChange={onThemeChange}
+        motionEnabled={true}
+        onMotionChange={vi.fn()}
+        onLogout={vi.fn()}
+        onSignIn={vi.fn()}
+        onNotify={onNotify}
+      />
+    );
+
+    fireEvent.click(screen.getByText("Cyber Ocean"));
+    expect(onThemeChange).toHaveBeenCalledWith("ocean");
+
+    fireEvent.click(screen.getByText("Documentation"));
+    expect(screen.getByText("REST API Reference")).toBeTruthy();
+
+    fireEvent.click(screen.getByText("About & GitHub"));
+    expect(screen.getByText(/Open on GitHub/)).toBeTruthy();
+
+    fireEvent.click(screen.getByText("Feedback"));
+    fireEvent.change(screen.getByPlaceholderText(/Tell us what you liked/), {
+      target: { value: "Love the aurora motion!" },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Submit Feedback" }));
+    expect(onNotify).toHaveBeenCalledWith("success", "Thanks for your feedback! Saved locally.");
+  });
+});
