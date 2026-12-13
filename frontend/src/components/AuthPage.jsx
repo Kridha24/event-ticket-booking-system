@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { getPasswordStrength } from "../lib/auth";
 import HolographicVipPass from "./HolographicVipPass";
 import Button from "./ui/Button";
@@ -18,7 +18,7 @@ export default function AuthPage({
   initialMode = "login",
   loading,
   colorMode = "dark",
-  googleClientId = import.meta.env.VITE_GOOGLE_CLIENT_ID || "",
+  googleClientId = (import.meta.env.VITE_GOOGLE_CLIENT_ID || "").trim(),
   onToggleColorMode,
   onGoogleLogin,
   onSubmit,
@@ -28,40 +28,55 @@ export default function AuthPage({
   const [form, setForm] = useState({ name: "", email: "", password: "" });
   const [showPassword, setShowPassword] = useState(false);
   const [helperMsg, setHelperMsg] = useState("");
+  const trimmedClientId = (googleClientId || "").trim();
+  const googleBtnRef = useRef(null);
   const strength = useMemo(() => getPasswordStrength(form.password), [form.password]);
   const isSignup = mode === "signup";
   const isLight = colorMode === "light";
 
   useEffect(() => {
-    if (!googleClientId || !onGoogleLogin || typeof window === "undefined") return undefined;
-    if (window.google?.accounts?.id) {
-      window.google.accounts.id.initialize({
-        client_id: googleClientId,
+    if (!trimmedClientId || !onGoogleLogin || typeof window === "undefined") return undefined;
+
+    const initAndRender = () => {
+      const idApi = window.google?.accounts?.id;
+      if (!idApi) return;
+      idApi.initialize({
+        client_id: trimmedClientId,
         callback: (resp) => {
           if (resp?.credential) onGoogleLogin(resp.credential);
         },
       });
+      if (googleBtnRef.current) {
+        googleBtnRef.current.innerHTML = "";
+        idApi.renderButton(googleBtnRef.current, {
+          theme: "outline",
+          size: "large",
+          width: "100%",
+        });
+      }
+    };
+
+    if (window.google?.accounts?.id) {
+      initAndRender();
       return undefined;
     }
+
     const scriptId = "google-gsi-client";
-    if (!document.getElementById(scriptId)) {
-      const s = document.createElement("script");
-      s.id = scriptId;
-      s.src = "https://accounts.google.com/gsi/client";
-      s.async = true;
-      s.defer = true;
-      s.onload = () => {
-        window.google?.accounts?.id?.initialize({
-          client_id: googleClientId,
-          callback: (resp) => {
-            if (resp?.credential) onGoogleLogin(resp.credential);
-          },
-        });
-      };
-      document.head.appendChild(s);
+    const existing = document.getElementById(scriptId);
+    if (existing) {
+      existing.addEventListener("load", initAndRender);
+      return () => existing.removeEventListener("load", initAndRender);
     }
-    return undefined;
-  }, [googleClientId, onGoogleLogin]);
+
+    const s = document.createElement("script");
+    s.id = scriptId;
+    s.src = "https://accounts.google.com/gsi/client";
+    s.async = true;
+    s.defer = true;
+    s.addEventListener("load", initAndRender);
+    document.head.appendChild(s);
+    return () => s.removeEventListener("load", initAndRender);
+  }, [trimmedClientId, onGoogleLogin]);
 
   const update = (field) => (e) => setForm({ ...form, [field]: e.target.value });
 
@@ -389,32 +404,18 @@ export default function AuthPage({
               </Button>
             </form>
 
-            {googleClientId && (
+            {trimmedClientId && (
               <div className="mt-3">
                 <div className="my-2.5 flex items-center gap-2 text-[11px] text-slate-400">
                   <span className="h-px flex-1 bg-white/10" />
                   <span>OR</span>
                   <span className="h-px flex-1 bg-white/10" />
                 </div>
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => {
-                    if (window.google?.accounts?.id) {
-                      window.google.accounts.id.prompt();
-                    } else {
-                      setHelperMsg("Google Sign-In is initializing. Please try again in a moment.");
-                    }
-                  }}
-                  className={`flex w-full items-center justify-center gap-2 rounded-xl border px-4 py-2.5 text-xs font-bold transition ${
-                    isLight
-                      ? "border-slate-300 bg-white text-slate-800 hover:bg-slate-50"
-                      : "border-white/15 bg-white/5 text-white hover:bg-white/10"
-                  }`}
-                >
-                  <span aria-hidden="true">G</span>
-                  <span>Continue with Google</span>
-                </button>
+                <div
+                  ref={googleBtnRef}
+                  data-testid="google-signin-button"
+                  className="flex min-h-[40px] w-full justify-center"
+                />
               </div>
             )}
 

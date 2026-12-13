@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { api } from "../api";
 import AuthPage from "../components/AuthPage";
@@ -6,6 +6,7 @@ import AuthPage from "../components/AuthPage";
 describe("Google Auth frontend integration", () => {
   afterEach(() => {
     vi.restoreAllMocks();
+    delete window.google;
   });
 
   it("calls POST /api/auth/google via api.googleLogin", async () => {
@@ -23,20 +24,43 @@ describe("Google Auth frontend integration", () => {
     expect(fetchMock.mock.calls[0][1].body).toBe(JSON.stringify({ credential: "google-cred-xyz" }));
   });
 
-  it("renders Google Sign-In button on AuthPage when googleClientId is provided", () => {
+  it("trims googleClientId, renders official GIS button, and forwards credential callback", () => {
+    const initialize = vi.fn();
+    const renderButton = vi.fn();
+    window.google = {
+      accounts: {
+        id: {
+          initialize,
+          renderButton,
+        },
+      },
+    };
+
     const onGoogleLogin = vi.fn();
     render(
       <AuthPage
         initialMode="login"
         loading={false}
-        googleClientId="test-client-id"
+        googleClientId="  test-client-id  "
         onGoogleLogin={onGoogleLogin}
         onSubmit={vi.fn()}
       />
     );
 
-    const btn = screen.getByRole("button", { name: /Continue with Google/i });
-    expect(btn).toBeTruthy();
-    fireEvent.click(btn);
+    const container = screen.getByTestId("google-signin-button");
+    expect(container).toBeTruthy();
+    expect(initialize).toHaveBeenCalledWith({
+      client_id: "test-client-id",
+      callback: expect.any(Function),
+    });
+    expect(renderButton).toHaveBeenCalledWith(container, {
+      theme: "outline",
+      size: "large",
+      width: "100%",
+    });
+
+    const { callback } = initialize.mock.calls[0][0];
+    callback({ credential: "google-cred-xyz" });
+    expect(onGoogleLogin).toHaveBeenCalledWith("google-cred-xyz");
   });
 });
