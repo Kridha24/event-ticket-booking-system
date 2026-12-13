@@ -78,7 +78,6 @@ export default function App() {
     setAuthMode,
     authLoading,
     handleAuthSubmit,
-    handleGoogleLogin,
     handleUpdateProfile,
     handleLogout: rawLogout,
   } = useAuth(showNotice, (decoded) => {
@@ -388,7 +387,6 @@ export default function App() {
             handleColorModeChange(colorMode === "dark" ? "light" : "dark")
           }
           onSubmit={handleAuthSubmit}
-          onGoogleLogin={handleGoogleLogin}
           onBack={() => {
             setAuthModalOpen(false);
             setPendingIntent(null);

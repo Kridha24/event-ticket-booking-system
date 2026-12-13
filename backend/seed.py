@@ -6,17 +6,26 @@ from app.security import hash_password
 Base.metadata.create_all(bind=engine)
 
 
-def seed_data():
-    db = SessionLocal()
+def seed_data(db=None):
+    owns_session = db is None
+    if db is None:
+        db = SessionLocal()
     try:
-        if not db.query(User).filter(User.email == "admin@example.com").first():
-            admin = User(
-                name="System Admin",
-                email="admin@example.com",
-                password_hash=hash_password("Admin123!"),
-                role="admin",
-            )
-            db.add(admin)
+        demo_users = [
+            ("System Admin", "admin@example.com", "Admin123!", "admin"),
+            ("Demo Attendee", "demo@stagepass.dev", "DemoPass123!", "user"),
+            ("Demo Organizer", "host@stagepass.dev", "HostPass123!", "organizer"),
+        ]
+        for u_name, u_email, u_pass, u_role in demo_users:
+            if not db.query(User).filter(User.email == u_email).first():
+                db.add(
+                    User(
+                        name=u_name,
+                        email=u_email,
+                        password_hash=hash_password(u_pass),
+                        role=u_role,
+                    )
+                )
 
         sample_events = [
             Event(
@@ -194,17 +203,23 @@ def seed_data():
                         )
                     )
 
-        # The UI advertises WELCOME20, so make sure it exists after seeding.
-        if not db.query(PromoCode).filter(PromoCode.code == "WELCOME20").first():
-            db.add(PromoCode(code="WELCOME20", discount_pct=20.0, max_uses=100))
+        # Ensure active promo codes exist after seeding.
+        for promo_code, pct, max_uses in (
+            ("WELCOME20", 20.0, 100),
+            ("STAGE10", 10.0, 200),
+            ("VIP20", 20.0, 100),
+        ):
+            if not db.query(PromoCode).filter(PromoCode.code == promo_code).first():
+                db.add(PromoCode(code=promo_code, discount_pct=pct, max_uses=max_uses))
 
         db.commit()
         print(
-            "Seeded admin user (admin@example.com / Admin123!), sample events "
-            "and promo code WELCOME20."
+            "Seeded demo users (admin@example.com, demo@stagepass.dev, host@stagepass.dev), "
+            "sample events and promo codes."
         )
     finally:
-        db.close()
+        if owns_session:
+            db.close()
 
 
 if __name__ == "__main__":

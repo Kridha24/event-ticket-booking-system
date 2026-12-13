@@ -110,7 +110,7 @@ cd backend
 source venv/bin/activate
 python -m pytest -q
 ```
-- **Result:** `77 passed` across backend test modules (auth & Google OAuth, RSA-2048 `RS256` + AES-256-GCM cryptography, RBAC & ownership, profile, admin users/bookings/telemetry, events, tiers, universal 3D seat map & mixed-seat pricing, real-time seat locks & `409` concurrency, atomic cancellation & seat release, waitlist, smart promos, promo management, RS256 QR e-ticket pass & `/api/tickets/verify` check-in, organizer/admin dashboard CRUD, concurrency, idempotency, healthcheck, rate limiting, and spec contract).
+- **Result:** `79 passed` across backend test modules (auth, RSA-2048 `RS256` + AES-256-GCM cryptography, RBAC & ownership, profile, admin users/bookings/telemetry, events, tiers, universal 3D seat map & mixed-seat pricing, real-time seat locks & `409` concurrency, atomic cancellation & seat release, waitlist, smart promos, promo management, RS256 QR e-ticket pass & `/api/tickets/verify` check-in, organizer/admin dashboard CRUD, idempotent demo seeding, concurrency, idempotency, healthcheck, rate limiting, and spec contract).
 
 ### Frontend (`npm test` & `npm run build`)
 ```bash
@@ -118,7 +118,7 @@ cd frontend
 npm test
 npm run build
 ```
-- **Result:** `46 passed` across `15` test files (`api.test.js`, `authHardening.test.js`, `googleAuth.test.jsx`, `events.test.js`, `TicketQrSvg.test.jsx`, `EventCard.test.jsx`, `BookingCard.test.jsx`, `SettingsAndWelcome.test.jsx`, `Tilt3DCard.test.jsx`, `BookMyShowDiscovery.test.jsx`, `SeatMap3D.test.jsx`, `seatLockingMilestone1.test.jsx`, `cancellationMilestone2.test.jsx`, `eticketMilestone3.test.jsx`, `organizerDashboardMilestone4.test.jsx`).
+- **Result:** `47 passed` across `16` test files (`api.test.js`, `authHardening.test.js`, `AuthPage.test.jsx`, `events.test.js`, `TicketQrSvg.test.jsx`, `EventCard.test.jsx`, `BookingCard.test.jsx`, `SettingsAndWelcome.test.jsx`, `Tilt3DCard.test.jsx`, `BookMyShowDiscovery.test.jsx`, `SeatMap3D.test.jsx`, `seatLockingMilestone1.test.jsx`, `cancellationMilestone2.test.jsx`, `eticketMilestone3.test.jsx`, `organizerDashboardMilestone4.test.jsx`, `GateCheckIn.test.jsx`).
 - **Production Build:** `vite build` succeeds cleanly (61 modules).
 
 ## Screenshots

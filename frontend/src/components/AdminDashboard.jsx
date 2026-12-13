@@ -42,6 +42,29 @@ export default function AdminDashboard({
   const [scanResult, setScanResult] = useState(null);
   const [scanning, setScanning] = useState(false);
 
+  const handleUseMyTicket = async () => {
+    setScanning(true);
+    try {
+      let confirmed = allBookings.find((b) => b.status === "confirmed");
+      if (!confirmed && api.getMyBookings) {
+        const mine = await api.getMyBookings();
+        confirmed = mine.find((b) => b.status === "confirmed");
+      }
+      if (!confirmed) {
+        setScanResult({ status: "INVALID", message: "No confirmed ticket found to autofill." });
+        return;
+      }
+      const pass = await api.getBookingPass(confirmed.id);
+      if (pass?.token) {
+        setScanToken(pass.token);
+      }
+    } catch (err) {
+      setScanResult({ status: "INVALID", message: err.message });
+    } finally {
+      setScanning(false);
+    }
+  };
+
   const handleVerifyPass = async (e) => {
     e.preventDefault();
     if (!scanToken.trim()) return;
@@ -215,12 +238,17 @@ export default function AdminDashboard({
             onChange={(e) => setScanToken(e.target.value)}
             className={`${INPUT_CLASS} flex-1 font-mono text-xs`}
           />
+          <Button type="button" variant="ghost" disabled={scanning} onClick={handleUseMyTicket}>
+            Use My Ticket
+          </Button>
           <Button type="submit" disabled={scanning}>
             {scanning ? "Verifying..." : "Verify & Check In"}
           </Button>
         </form>
         {scanResult && (
           <div
+            role="status"
+            data-testid="gate-scan-result"
             className={`mt-3 rounded-xl border p-3 text-xs ${
               scanResult.status === "VALID_CHECKED_IN"
                 ? "border-emerald-400/40 bg-emerald-500/15 text-emerald-300"
