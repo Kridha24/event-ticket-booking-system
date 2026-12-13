@@ -74,6 +74,17 @@ Open `http://localhost:5173` in your browser.
 - **Default Admin:** `admin@example.com` / `Admin123!` (auto-fill button available on the Sign In screen)
 - **Sample Promo Code:** `WELCOME20` (20% discount)
 
+## Live Deployment
+
+- **Frontend (Vercel):** https://stagepass-ashen.vercel.app
+- **Backend API (Render):** https://stagepass-api-05iw.onrender.com
+- **Demo Admin Credentials:** `admin@example.com` / `Admin123!`
+- **Sample Promo Code:** `WELCOME20` (20% instant discount)
+
+## Design & Security Decisions
+
+- **Browse-First Public Discovery vs. Protected Transactions:** `GET /api/events` and `GET /api/events/search` (along with `GET /api/events/{id}/seats` and `GET /api/promos/active`) are intentionally public so visitors can browse upcoming shows, venues, and live seat availability before signing in. All mutating, user-specific, and privileged endpoints—including booking, seat locking, cancellation, profile/bookings access, e-ticket pass retrieval, venue check-in verification, and organizer/admin management—are strictly protected with `RS256` (RSA-2048) JWT authentication and RBAC (`401 Unauthorized` / `403 Forbidden`).
+
 ## Live Deployment Guide (Render + Vercel)
 
 ### 1. Backend on Render (FastAPI + PostgreSQL)
@@ -99,7 +110,7 @@ cd backend
 source venv/bin/activate
 python -m pytest -q
 ```
-- **Result:** `64 passed` across 15 test modules (auth, profile, admin users/bookings/telemetry, events, tiers, universal 3D seat map & mixed-seat pricing, seat-level `409` locks, seat holds, waitlist, smart promos, promo management, check-in verification, concurrency, idempotency, healthcheck, rate limiting, and spec contract).
+- **Result:** `77 passed` across backend test modules (auth & Google OAuth, RSA-2048 `RS256` + AES-256-GCM cryptography, RBAC & ownership, profile, admin users/bookings/telemetry, events, tiers, universal 3D seat map & mixed-seat pricing, real-time seat locks & `409` concurrency, atomic cancellation & seat release, waitlist, smart promos, promo management, RS256 QR e-ticket pass & `/api/tickets/verify` check-in, organizer/admin dashboard CRUD, concurrency, idempotency, healthcheck, rate limiting, and spec contract).
 
 ### Frontend (`npm test` & `npm run build`)
 ```bash
@@ -107,8 +118,8 @@ cd frontend
 npm test
 npm run build
 ```
-- **Result:** `31 passed` across 9 test files (`api.test.js`, `events.test.js`, `TicketQrSvg.test.jsx`, `EventCard.test.jsx`, `BookingCard.test.jsx`, `SettingsAndWelcome.test.jsx`, `Tilt3DCard.test.jsx`, `BookMyShowDiscovery.test.jsx`, `SeatMap3D.test.jsx`).
-- **Production Build:** `vite build` succeeds cleanly (60 modules).
+- **Result:** `46 passed` across `15` test files (`api.test.js`, `authHardening.test.js`, `googleAuth.test.jsx`, `events.test.js`, `TicketQrSvg.test.jsx`, `EventCard.test.jsx`, `BookingCard.test.jsx`, `SettingsAndWelcome.test.jsx`, `Tilt3DCard.test.jsx`, `BookMyShowDiscovery.test.jsx`, `SeatMap3D.test.jsx`, `seatLockingMilestone1.test.jsx`, `cancellationMilestone2.test.jsx`, `eticketMilestone3.test.jsx`, `organizerDashboardMilestone4.test.jsx`).
+- **Production Build:** `vite build` succeeds cleanly (61 modules).
 
 ## Screenshots
 *(Add screenshots of the Discover, Auth Portal, My Bookings / 3D QR E-Ticket, and Admin Control Center views here before final submission.)*
