@@ -54,8 +54,9 @@ export default function ETicketModal({ booking, holder, onClose }) {
           >
             {/* FRONT FACE: Scannable QR Pass */}
             <div
+              data-testid="boarding-pass-printable"
               style={{ backfaceVisibility: "hidden" }}
-              className="rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 text-slate-900 shadow-lg"
+              className="boarding-pass-print rounded-2xl border border-dashed border-slate-300 bg-slate-50 p-4 text-slate-900 shadow-lg"
             >
               <div className="flex justify-between text-xs text-slate-500">
                 <span>PASS ID: #SP-{String(booking.id).padStart(5, "0")}</span>
@@ -166,14 +167,22 @@ export default function ETicketModal({ booking, holder, onClose }) {
         </Tilt3DCard>
       </div>
 
-      <div className="mt-4 flex justify-between gap-2">
+      <div className="no-print mt-4 flex justify-between gap-2">
         <Button
           variant="ghost"
           size="sm"
-          className="w-full"
+          className="flex-1"
           onClick={() => setFlipped((f) => !f)}
         >
           {flipped ? "↻ Flip to Front QR Pass" : "↻ Flip to Verification Details"}
+        </Button>
+        <Button
+          variant="primary"
+          size="sm"
+          className="flex-1"
+          onClick={() => window.print?.()}
+        >
+          🖨 Print / Save Pass
         </Button>
       </div>
     </Modal>

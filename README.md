@@ -78,8 +78,39 @@ Open `http://localhost:5173` in your browser.
 
 - **Frontend (Vercel):** https://stagepass-ashen.vercel.app
 - **Backend API (Render):** https://stagepass-api-05iw.onrender.com
+- **Demo Attendee Credentials:** `demo@stagepass.dev` / `DemoPass123!`
+- **Demo Organizer Credentials:** `host@stagepass.dev` / `HostPass123!`
 - **Demo Admin Credentials:** `admin@example.com` / `Admin123!`
-- **Sample Promo Code:** `WELCOME20` (20% instant discount)
+- **Sample Promo Codes:** `WELCOME20` (20% off), `STAGE10` (10% off), `VIP20` (20% off)
+
+## System Architecture & RS256 Security
+
+```
+┌───────────────────────────┐      HTTPS + Bearer RS256 JWT       ┌────────────────────────────────┐
+│   React 19 SPA (Vercel)   │ ──────────────────────────────────▶ │   FastAPI Backend (Render)     │
+│  Tailwind CSS v4 + Vite   │                                     │  RSA-2048 JWT + AES-256-GCM    │
+└───────────────────────────┘                                     └───────────────┬────────────────┘
+                                                                                  │ SELECT ... FOR UPDATE
+                                                                                  ▼
+                                                                  ┌────────────────────────────────┐
+                                                                  │   PostgreSQL (Row-Level Locks) │
+                                                                  │  Events · Tiers · SeatHolds    │
+                                                                  │  Bookings · RS256 Check-In     │
+                                                                  └────────────────────────────────┘
+```
+
+### Seat-Locking State Lifecycle
+
+```
+  [ AVAILABLE ] ──(POST /seats/lock)──▶ [ LOCKED (5-min TTL) ] ──(POST /book)──▶ [ BOOKED ]
+        ▲                                        │                                    │
+        │                                  (TTL expired /                             │
+        │                                  DELETE /seats/lock)               (POST /cancel)
+        └────────────────────────────────────────┴────────────────────────────────────┘
+```
+
+- **Row-Level Concurrency:** `SELECT ... FOR UPDATE` on `Event` and `EventTier` rows ensures competing requests for the same seat receive `409 Conflict` while only one succeeds.
+- **RS256 Gate Pass & Check-In:** Confirmed bookings issue an RSA-2048 (`RS256`) signed QR pass (`GET /api/bookings/{id}/pass`) with a printable boarding-pass view (`Print / Save Pass`). Staff/organizers verify passes at the gate (`POST /api/tickets/verify`) to prevent duplicate entry or tampered signatures.
 
 ## Design & Security Decisions
 
@@ -118,7 +149,7 @@ cd frontend
 npm test
 npm run build
 ```
-- **Result:** `47 passed` across `16` test files (`api.test.js`, `authHardening.test.js`, `AuthPage.test.jsx`, `events.test.js`, `TicketQrSvg.test.jsx`, `EventCard.test.jsx`, `BookingCard.test.jsx`, `SettingsAndWelcome.test.jsx`, `Tilt3DCard.test.jsx`, `BookMyShowDiscovery.test.jsx`, `SeatMap3D.test.jsx`, `seatLockingMilestone1.test.jsx`, `cancellationMilestone2.test.jsx`, `eticketMilestone3.test.jsx`, `organizerDashboardMilestone4.test.jsx`, `GateCheckIn.test.jsx`).
+- **Result:** `48 passed` across `17` test files (`api.test.js`, `authHardening.test.js`, `AuthPage.test.jsx`, `events.test.js`, `TicketQrSvg.test.jsx`, `ETicketPrint.test.jsx`, `EventCard.test.jsx`, `BookingCard.test.jsx`, `SettingsAndWelcome.test.jsx`, `Tilt3DCard.test.jsx`, `BookMyShowDiscovery.test.jsx`, `SeatMap3D.test.jsx`, `seatLockingMilestone1.test.jsx`, `cancellationMilestone2.test.jsx`, `eticketMilestone3.test.jsx`, `organizerDashboardMilestone4.test.jsx`, `GateCheckIn.test.jsx`).
 - **Production Build:** `vite build` succeeds cleanly (61 modules).
 
 ## Screenshots

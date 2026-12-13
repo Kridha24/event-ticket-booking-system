@@ -302,3 +302,26 @@
 [data-theme="light"] .bg-clip-text.text-transparent {
   -webkit-text-fill-color: transparent;
 }
+
+@media print {
+  body * {
+    visibility: hidden;
+  }
+  .boarding-pass-print,
+  .boarding-pass-print * {
+    visibility: visible;
+  }
+  .boarding-pass-print {
+    position: fixed;
+    inset: 24px auto auto 24px;
+    width: calc(100% - 48px);
+    max-width: 520px;
+    box-shadow: none !important;
+    border: 2px dashed #334155 !important;
+    background: #ffffff !important;
+    color: #0f172a !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+}
